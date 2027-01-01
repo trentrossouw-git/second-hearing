@@ -328,7 +328,7 @@ function vBingo() {
   setup('Bingo', 'Scan the QR code to create a bingo card.<br>If you correctly identify a square, you get to mark it off.<br>You can only mark off one square per piece, and first to five in a row wins!', 'startbingo'); $('#setup').insertAdjacentHTML('beforeend', `<div id="qr"></div><a class="soft" style="overflow-wrap:anywhere" href="#card" target="_blank">${esc(url)}</a>`);
   const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.onload = () => { const q = qrcode(0, 'M'); q.addData(url); q.make(); if ($('#qr')) $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0 }); }; document.head.append(s);
 }
-function bingoTurn() { if (!G.deck.length) G.deck = pool(); G.p = G.deck.pop(); G.c = Math.random() * 5 | 0; split('shut'); html(`<div></div><div class="stack" style="gap:30px"><h1 class="huge" style="font-size:clamp(56px,6vw,90px)">${CATS[G.c]}</h1><button class="main" data-a="bgreveal">Open</button></div>`); play(G.p, 'random'); scrollTo(0, 0); }
+function bingoTurn() { if (!G.deck.length) G.deck = pool(); G.p = G.deck.pop(); G.n++; split('shut'); html(`<div></div><div class="stack" style="gap:30px"><h1 class="huge">${G.n}</h1><button class="main" data-a="bgreveal">Open</button></div>`); play(G.p, 'random'); scrollTo(0, 0); }
 function vCard() {
   wide(); if (!S.card) S.card = { c: shuffle([...Array(25).keys()].map(i => i % 5)), on: [] };
   const on = new Set(S.card.on), L = [0, 1, 2, 3, 4], lines = [...L.map(r => L.map(c => r * 5 + c)), ...L.map(c => L.map(r => r * 5 + c)), L.map(i => i * 6), L.map(i => 4 + i * 4)], win = lines.some(l => l.every(i => on.has(i)));
@@ -350,7 +350,7 @@ const acts = {
   buzz: b => buzz(+b.dataset.i), wrong: () => { G.out.push(G.in); G.in = null; pads(); G.out.length < G.who.length ? yt?.playVideo?.() : acts.bzreveal(); },
   bzreveal: () => { const w = G.who[G.in]; curtain('open'); yt?.playVideo?.(); html(answer(G.p, `<div class="stack">${w ? `<p>${esc(w.n)} got</p><div class="row marks">${['Composer', 'Piece', 'Era'].map(k => `<button data-a="pt" aria-pressed="false">${k}</button>`).join('')}</div>` : ''}<div class="row"><button class="main" data-a="bznext">Next</button><button class="text" style="padding:0 14px" data-a="bzend">Finish</button></div></div>`)); scrollTo(0, 0); },
   pt: b => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', v); G.who[G.in].s += v ? 1 : -1; }, bznext: bzTurn, bzend: () => { G.deck = []; bzTurn(); },
-  bgreveal: () => { curtain('open'); html(answer(G.p, '<button class="main" style="align-self:flex-start" data-a="bgnext">Next</button>', `<p class="soft">${CATS[G.c]}</p>`)); scrollTo(0, 0); }, bgnext: bingoTurn,
+  bgreveal: () => { curtain('open'); html(answer(G.p, '<button class="main" style="align-self:flex-start" data-a="bgnext">Next</button>')); scrollTo(0, 0); }, bgnext: bingoTurn,
   cell: b => { const i = +b.dataset.i, o = S.card.on; o.includes(i) ? o.splice(o.indexOf(i), 1) : o.push(i); vCard(); V.querySelector(`[data-i="${i}"]`).focus(); }, newcard: () => { S.card = null; vCard(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) acts[b.dataset.a]?.(b); });
@@ -361,7 +361,7 @@ const forms = {
   one: f => { const p = fromForm(f); if (!p) return; if (byId(idOf(p))) { $('#formerr').textContent = 'Already in.'; return; } put(p); save(); vAdd(); $('#formerr').textContent = `${p.title} added.`; },
   paste: () => { const { out, bad } = rowsToPieces(table($('#rows').value, '\t'), $('#pastewhere').value === 'unseen'); $('#pasteout').innerHTML = added(addMany(out), out.length, bad); },
   sheet: pull, guess: f => { Object.assign(G.g, Object.fromEntries(new FormData(f))); marked(); },
-  starttl: () => startTl(getNames().slice(0, 6)), startbz: () => { G = { mode: 'buzzer', who: getNames().map(n => ({ n, s: 0 })), deck: pool() }; bzTurn(); }, startbingo: () => { G = { mode: 'bingo', deck: pool() }; bingoTurn(); }
+  starttl: () => startTl(getNames().slice(0, 6)), startbz: () => { G = { mode: 'buzzer', who: getNames().map(n => ({ n, s: 0 })), deck: pool() }; bzTurn(); }, startbingo: () => { G = { mode: 'bingo', deck: pool(), n: 0 }; bingoTurn(); }
 };
 document.addEventListener('submit', e => { const f = e.target.closest('[data-f]'); if (f) { e.preventDefault(); forms[f.dataset.f](f); } });
 document.addEventListener('keydown', e => { if (G?.mode === 'buzzer' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) { const i = KEYS.indexOf(e.key.toLowerCase()); if (i >= 0) buzz(i); } });
