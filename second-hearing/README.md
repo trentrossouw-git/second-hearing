@@ -8,6 +8,7 @@ Plain HTML, CSS and JavaScript. No build step.
 
 - `pieces.js`: pieces and notes
 - `reference.js`: fills in instruments and Wikipedia articles for planned pieces
+- `curtain.js`: makes the curtain sway. SWAY and SPEED at the top set how much
 - `img/`: the curtain
 - `fonts/`: Hanken Grotesk, SIL Open Font License
 
