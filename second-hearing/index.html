@@ -9,30 +9,18 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <a class="name" href="#programme">Second Hearing</a>
-  <nav><a href="#programme">The house</a><a href="#test">Sunday test</a><a href="#unseen">Unseen</a><a href="#timeline">Timeline</a><a href="#buzzer">Buzzer</a><a href="#bingo">Bingo</a><a href="#add">Add pieces</a></nav>
-</header>
-<div id="theatre">
-  <section id="stage" aria-label="Stage" hidden>
-    <div class="frieze"><div id="bill"></div></div>
-    <div class="arch">
-      <i class="col"></i>
-      <div class="house">
-        <div id="yt"></div>
-        <div class="drape l"></div><div class="drape r"></div>
-        <div class="valance"></div>
-        <p id="popnote" role="status"></p>
-      </div>
-      <i class="col"></i>
-    </div>
-    <div class="boards"><div id="lamps"></div><div id="controls"></div></div>
-  </section>
+<header><a class="name" href="#home">Second Hearing</a><nav><a href="#pieces">Pieces</a><a href="#games">Games</a><a href="#add">Add</a></nav></header>
+<div id="page">
   <main id="view"></main>
+  <section id="stage" aria-label="Stage">
+    <div class="screen"><div id="yt"></div></div>
+    <div class="drape l"></div><div class="drape r"></div>
+    <p id="popnote" role="status"></p>
+    <div id="dock"><p id="trouble" role="status"></p><div id="controls"></div></div>
+  </section>
 </div>
 <script src="pieces.js"></script>
 <script src="reference.js"></script>
-<script src="house.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
