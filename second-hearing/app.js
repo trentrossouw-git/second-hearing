@@ -60,9 +60,9 @@ const loadYt = () => ytReady ||= new Promise(res => {
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
   s.onerror = () => { ytReady = null; trouble("YouTube didn't load. Check your connection or ad blocker."); }; document.head.append(s);
 });
-const curtain = open => { $('#stage').classList.toggle('open', open); if (!open) $('#popnote').classList.remove('on'); };
+const curtain = open => { $('#theatre').classList.toggle('open', open); lamps(); if (!open) $('#popnote').classList.remove('on'); };
 const bill = (big, small = '') => $('#bill').innerHTML = `<b>${esc(big)}</b><span>${esc(small)}</span>`;
-function trouble(msg, extra = '') { clearTimeout(stall); $('#trouble') ? $('#trouble').innerHTML = esc(msg) + ' ' + extra : 0; }
+function trouble(msg, extra = '') { clearTimeout(stall); $('#trouble') ? $('#trouble').innerHTML = (esc(msg) + ' ' + extra).trim() : 0; }
 async function play(p, at) { // at: seconds, or 'random'
   now = p; clearTimeout(stall); controls();
   wantSeek = at === 'random' ? 'random' : null; spot = at === 'random' ? p.start || 0 : at ?? p.start ?? 0;
@@ -81,13 +81,14 @@ function onState(e) {
   playBtn();
 }
 function onError(e) {
-  const why = { 100: 'This video has been removed or made private.', 101: "This video's owner doesn't allow it on other sites.", 150: "This video's owner doesn't allow it on other sites.", 153: 'YouTube needs the site to be opened from a web address, not straight from a file.' }[e.data] || "This video won't play.";
-  trouble(why, e.data === 153 ? '' : 'Swap the link in Programme, then carry on.');
+  const why = { 100: 'This video has been removed or made private.', 101: "YouTube won't play this one here. The owner may not allow it on other sites.", 150: "YouTube won't play this one here. The owner may not allow it on other sites.", 153: 'YouTube needs the site to be opened from a web address, not straight from a file.' }[e.data] || "This video won't play.";
+  trouble(why, e.data === 153 ? '' : 'You can swap the link with Edit in the house.');
 }
 const stop = () => { clearTimeout(stall); now = null; wantSeek = null; try { yt?.stopVideo?.(); } catch {} };
 const playing = () => yt?.getPlayerState?.() === 1;
 const playBtn = () => { const b = $('#pp'); if (b) b.textContent = playing() ? 'Pause' : 'Play'; };
 function controls() {
+  lamps();
   $('#controls').innerHTML = now ? `<button id="pp" data-a="pp">Pause</button><button data-a="spot">Another spot</button><button data-a="top">From the top</button><p id="trouble" role="status"></p>` : '';
 }
 let lastT = 0;
@@ -96,7 +97,7 @@ setInterval(() => {
   const t = yt.getCurrentTime();
   if (now.end && t >= now.end) { yt.pauseVideo(); return; }
   const nt = $('#notetime'); if (nt) nt.textContent = clock(t);
-  if ($('#stage').classList.contains('open')) {
+  if ($('#theatre').classList.contains('open')) {
     const n = notesFor(now.id).filter(n => t >= n.t && t < n.t + 6).pop();
     $('#popnote').textContent = n ? n.text : $('#popnote').textContent; $('#popnote').classList.toggle('on', !!n);
   }
@@ -106,40 +107,87 @@ setInterval(() => {
 /* ---------- shared pieces of page ---------- */
 const V = $('#view'); let G = null; // G = current game
 function answer(p) {
-  const inst = [p.lead, p.inst].filter(Boolean);
-  return `<div class="answer"><h1>${esc(p.title)}</h1><p class="by">${esc(p.composer)}, ${esc(p.year)}</p>
-  <dl><dt>Era</dt><dd>${esc(p.era)}</dd><dt>Leading</dt><dd>${esc(p.lead || 'Not filled in')}</dd>${p.inst ? `<dt>Also playing</dt><dd>${esc(p.inst)}</dd>` : ''}</dl>
-  <div class="row"><button data-a="again">Play again</button><button data-a="bit">Same spot again</button><a class="btn" href="${esc(wikiUrl(p))}" target="_blank" rel="noopener">Wikipedia</a></div>
-  <h3 class="big">Notes</h3><div id="notes">${noteList(p)}</div>
-  <form data-f="note" class="row"><input id="notetext" aria-label="Note" placeholder="What happens here?" style="flex:1 1 220px;width:auto" autocomplete="off"><button>Add at&nbsp;<span id="notetime">${clock(lastT)}</span></button></form></div>`;
+  const end = t => esc(t).replace(/\.?$/, '.'), cap = t => t[0].toUpperCase() + t.slice(1);
+  const band = !p.lead ? (p.inst ? 'Played by ' + end(p.inst) : '') : !p.inst ? esc(p.lead) + ' alone.' : /unaccompanied|varies|version|recording|often|depends/i.test(p.inst + p.lead) ? `${end(p.lead)} ${end(cap(p.inst))}` : `${esc(p.lead)} in front, with ${end(p.inst)}`;
+  return `<div class="answer"><div class="top"><div><h1>${esc(p.title)}</h1><p class="by">${esc(fullName(p.composer))}<small id="who"></small></p></div>${face(p.composer)}</div>
+  <p>${esc([p.era, p.year].filter(Boolean).join(', '))}. ${band}</p>
+  <p class="wiki" id="wiki" data-todo="1">&nbsp;</p>
+  <div class="row"><button data-a="again">Play again</button><button data-a="bit">Same spot again</button></div>
+  <h3 class="big">My notes</h3><div id="notes">${noteList(p)}</div>
+  <form data-f="note" class="row gap"><input id="notetext" aria-label="Note" placeholder="What happens here?" style="flex:1 1 200px;width:auto" autocomplete="off"><button>Add at&nbsp;<span id="notetime">${clock(lastT)}</span></button></form></div>`;
 }
 const noteList = p => { const l = notesFor(p.id); return l.length ? `<ul class="notes">${l.map(n => `<li><button class="plain" data-a="seek" data-t="${+n.t}">${clock(n.t)}</button><span>${esc(n.text)}</span><button class="plain" data-a="delnote" data-n="${+n.at}" aria-label="Delete note">Delete</button></li>`).join('')}</ul>` : '<p class="soft">None yet. Notes pop up over the video at their time whenever you replay the piece.</p>'; };
 function reveal(p) { curtain(true); }
-const need = (title, text) => { bill(title); V.innerHTML = `<h1>${esc(title)}</h1><p class="gap">${text}</p><div class="row"><a class="btn main" href="#add">Add pieces</a><a class="btn" href="#programme">See the programme</a></div>`; };
-const stageOn = (on, home) => { $('#stage').hidden = !on; $('#stage').classList.toggle('home', !!home); };
+const need = (title, text) => { bill(title); V.innerHTML = `<h1>${esc(title)}</h1><p class="gap">${text}</p><div class="row"><a class="btn main" href="#add">Add pieces</a><a class="btn" href="#programme">Back to the house</a></div>`; };
+const stageOn = (on, home) => { $('#stage').hidden = !on; $('#theatre').classList.toggle('home', !!home); };
+// footlights: one per piece in a round, otherwise a plain row that comes up with the music
+function lamps() {
+  const r = G?.res, el = $('#lamps');
+  el.innerHTML = r ? G.deck.map((_, i) => `<i class="${r[i] ? r[i].ok ? 'on' : 'miss' : i === G.i ? 'now' : ''}"></i>`).join('') : `<i class="${now ? 'on' : ''}"></i>`.repeat(11);
+  if (r) el.setAttribute('aria-label', `${r.filter(x => x.ok).length} right so far`);
+}
+
+/* ---------- Wikipedia ---------- */
+const FULL = Object.fromEntries(`Johann Sebastian Bach|Antonio Vivaldi|Johann Pachelbel|George Frideric Handel|Wolfgang Amadeus Mozart|Ludwig van Beethoven|Gioachino Rossini|Frédéric Chopin|Edvard Grieg|Richard Wagner|Pyotr Ilyich Tchaikovsky|Georges Bizet|Antonín Dvořák|Erik Satie|Claude Debussy|Gustav Holst|George Gershwin|Maurice Ravel|Carl Orff|Giovanni Pierluigi da Palestrina|Thomas Tallis|Tomás Luis de Victoria|William Byrd|Clément Janequin|Jacques Arcadelt|Thomas Morley|John Dowland|Tielman Susato|Giovanni Gabrieli|Anthony Holborne|Michael Praetorius|Claudio Monteverdi|Gregorio Allegri|Jean-Baptiste Lully|Henry Purcell|Arcangelo Corelli|Tomaso Albinoni|François Couperin|Jean-Philippe Rameau|Domenico Scarlatti|Luigi Boccherini|Christoph Willibald Gluck|Joseph Haydn|Muzio Clementi|Franz Schubert|Carl Maria von Weber|Felix Mendelssohn|Hector Berlioz|Robert Schumann|Franz Liszt|Johannes Brahms|Giuseppe Verdi|Modest Mussorgsky|Bedřich Smetana|Sergei Rachmaninoff|Gustav Mahler|Charles Tomlinson Griffes|Ottorino Respighi|Lili Boulanger|Charles Ives|Arnold Schoenberg|Igor Stravinsky|Edgard Varèse|Béla Bartók|Sergei Prokofiev|Samuel Barber|Dmitri Shostakovich|Aaron Copland|Olivier Messiaen|György Ligeti|Steve Reich|Arvo Pärt|Philip Glass`.split('|').map(n => [plain(n).split(' ').pop(), n]));
+Object.assign(FULL, { 'j strauss ii': 'Johann Strauss II', 'saint saens': 'Camille Saint-Saëns', 'josquin des prez': 'Josquin des Prez', lassus: 'Orlando di Lasso' });
+const NOFACE = new Set(['Johann Pachelbel', 'John Dowland', 'Thomas Morley', 'Anthony Holborne']); // article picture isn't a reliable portrait
+// initials like "R. Schumann" are fine, but a different first name ("Clara Schumann") is looked up as written
+function fullName(c) { const k = plain(c), w = k.split(' '), hit = FULL[k] || FULL[w.at(-1)]; if (!hit) return c; const f = plain(hit).split(' '); return FULL[k] || w.slice(0, -1).every(x => f.some(y => y.startsWith(x))) ? hit : c; }
+const wikis = {};
+const wikiGet = title => wikis[title] ||= fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title.replace(/ /g, '_')) + '?redirect=true').then(r => r.ok ? r.json() : null).then(j => j?.type === 'standard' ? j : null).catch(() => { delete wikis[title]; return null; });
+async function wikiFor(p) {
+  const t = /^https?:/.test(p.wiki || '') ? decodeURIComponent((p.wiki.match(/\/wiki\/([^?#]+)/) || [])[1] || '') : p.wiki;
+  if (t) return wikiGet(t);
+  try { // no article set: take the top search hit, only if it mentions the composer
+    const q = encodeURIComponent(p.composer + ' ' + p.title.replace(/,? mvt \d+/, '')), j = await (await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch=${q}`)).json();
+    const h = await wikiGet(j.query.search[0].title); return h && plain(h.title + ' ' + h.extract).includes(plain(p.composer).split(' ').pop()) ? h : null;
+  } catch { return null; }
+}
+const face = c => `<div class="face" data-face="${esc(c)}"><span>${esc(plain(c) === 'anonymous' ? '?' : plain(c).split(' ').pop()[0].toUpperCase())}</span></div>`;
+function hang(root) { // fill in portraits
+  root.querySelectorAll('[data-face]').forEach(async el => {
+    const n = fullName(el.dataset.face); if (plain(n) === 'anonymous' || NOFACE.has(n)) return;
+    const w = await wikiGet(n), src = w?.thumbnail?.source; if (!/^https:\/\/[\w.]+\.wikimedia\.org\//.test(src || '') || !/compos|music/i.test(w.description || '')) return;
+    const i = new Image(); i.alt = 'Portrait of ' + n; i.onload = () => el.replaceChildren(i); i.src = src;
+  });
+}
+function snip(t, n = 260) { if (t.length <= n) return t.replace(/[.\s]+$/, ''); return t.slice(0, t.lastIndexOf(' ', n)).replace(/[\s,;:.(–-]+$/, ''); }
+async function fillWiki(p) {
+  const [w, c] = await Promise.all([wikiFor(p), plain(p.composer) === 'anonymous' ? null : wikiGet(fullName(p.composer))]);
+  if (G?.p?.id !== p.id || !$('#wiki')) return;
+  if (c?.description && /compos|music/i.test(c.description)) $('#who').textContent = c.description;
+  const url = w?.content_urls?.desktop?.page, ok = /^https:\/\/en\.wikipedia\.org\//.test(url || '');
+  $('#wiki').innerHTML = w?.extract ? `${esc(snip(w.extract))} ... <a href="${esc(ok ? url : wikiUrl(p))}" target="_blank" rel="noopener">read more</a><small>Wikipedia: ${esc(w.title)}, CC BY-SA</small>` : `<a href="${esc(wikiUrl(p))}" target="_blank" rel="noopener">Look it up on Wikipedia</a>`;
+}
+// any time an answer or a list of pieces appears, load what it needs
+new MutationObserver(() => { const r = $('#view'); if (r.querySelector('[data-face]')) hang(r); if ($('#wiki')?.dataset.todo && G?.p) { delete $('#wiki').dataset.todo; fillWiki(G.p); } }).observe($('#view'), { childList: true });
 
 /* ---------- programme ---------- */
 function record(id) { const l = S.log.filter(x => x.id === id); return l.length ? `, right ${l.filter(x => x.ok).length} of ${l.length}` : ''; }
 function pieceRow(p) {
-  const hid = p.unseen && !S.log.some(x => x.id === p.id) && !G?.show;
-  return `<div class="piece"><span class="who">${hid ? 'Hidden' : esc(p.composer)}</span><span class="what">${hid ? 'Until you’ve guessed it' : esc(p.title)}<small>${hid ? (p.yt ? 'Ready' : 'No recording yet') : esc([p.year, p.era].filter(Boolean).join(', ')) + record(p.id)}</small></span>
-  <span class="row">${p.yt && !hid ? `<a class="btn" href="#listen-${esc(p.id)}">Listen</a>` : ''}<button class="plain" data-a="edit" data-id="${esc(p.id)}">Edit</button></span>
+  const hid = p.unseen && !S.log.some(x => x.id === p.id) && !showUn;
+  return `<div class="piece">${hid ? '<div class="face"><span>?</span></div>' : face(p.composer)}<span class="what">${hid ? 'Hidden until you’ve guessed it' : esc(p.title)}<small>${hid ? (p.yt ? 'Ready to play' : 'Needs a recording') : esc([p.composer, p.year].filter(Boolean).join(', ')) + record(p.id)}</small></span>
+  <span class="row">${p.yt && !hid ? `<a class="btn" href="#listen-${esc(p.id)}" aria-label="Listen to ${esc(p.title)}">Listen</a>` : ''}<button class="plain" data-a="edit" data-id="${esc(p.id)}">Edit</button></span>
   ${p.yt ? '' : `<form data-f="link" data-id="${esc(p.id)}"><input aria-label="YouTube link" placeholder="Paste a YouTube link"><button>Save</button><a class="btn" href="${esc(findUrl(p))}" target="_blank" rel="noopener">Find one</a></form>`}</div>`;
 }
+let selWeek = null, showUn = false;
 function vProgramme() {
-  stageOn(true, true); curtain(false); const w = Math.max(1, weekNow()), pl = planned(), un = unseen();
-  const tw = pl.filter(p => p.week === w);
-  bill('Second Hearing', tw.length ? `Week ${w}: ${ready(tw).length} of ${tw.length} pieces ready` : `Week ${w}: nothing added yet`);
-  const weeks = [...new Set(pl.map(p => p.week))].sort((a, b) => b - a);
-  V.innerHTML = `<div class="modes"><a href="#test"><strong>Sunday test</strong>This week plus 10 older ones</a><a href="#unseen"><strong>Unseen</strong>Your extra picks, guessed cold</a><a href="#timeline"><strong>Timeline</strong>Put them in year order</a><a href="#buzzer"><strong>Buzzer</strong>First to buzz answers</a><a href="#bingo"><strong>Bingo</strong>A card on each phone</a><a href="#add"><strong>Add pieces</strong>Next week’s six, or extras</a></div>
-  ${saveFailed ? '<p class="err gap">This browser isn’t saving changes. Private windows often block it.</p>' : ''}
-  ${weeks.map(n => `<section class="week"><h2>Week ${n}<small>${weekDates(n)}</small></h2>${pl.filter(p => p.week === n).map(pieceRow).join('')}</section>`).join('')}
-  ${un.length ? `<section class="week"><h2>Unseen<small><button class="plain" data-a="showun">${G?.show ? 'Hide titles' : 'Show titles'}</button></small></h2>${un.map(pieceRow).join('')}</section>` : ''}
-  <section class="week"><h2>Keep it on GitHub</h2><p class="gap">Changes save in this browser only. Download pieces.js and replace the one in your repo to have them on every device.</p><div class="row"><button data-a="export">Download pieces.js</button></div></section>`;
+  stageOn(false, true); curtain(false); const nowW = Math.max(1, weekNow()), pl = planned(), un = unseen(), sel = selWeek || nowW;
+  const by = {}; for (const p of pl) (by[p.week] ||= []).push({ id: p.id, lit: S.log.some(x => x.id === p.id && x.ok) });
+  const l = pl.filter(p => p.week === sel), sunday = new Date(2027, 0, 10 + (nowW - 1) * 7).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const known = Object.values(by).flat().filter(x => x.lit).length, keep = $('.seats')?.scrollLeft;
+  V.innerHTML = `<div class="seats">${drawHouse(by, nowW, sel)}</div><div class="foyer"><div>
+    ${saveFailed ? '<p class="err">This browser isn’t saving changes. Private windows often block it.</p>' : ''}
+    <div class="head"><h1>Week ${sel}</h1><span>${weekDates(sel)}</span></div>${l.length ? l.map(pieceRow).join('') : `<p>Nobody in this box yet.</p><a class="btn main" href="#add">Add week ${sel}’s pieces</a>`}
+    ${un.length ? `<section class="week"><div class="head"><h2>Unseen pile</h2><button class="plain" data-a="showun">${showUn ? 'Hide titles' : 'Show titles'}</button></div>${un.map(pieceRow).join('')}</section>` : ''}
+    <p class="soft week">${pl.length} piece${pl.length === 1 ? '' : 's'} seated, ${known} known. Name a piece and its composer in a Sunday test and its listener steps into the light.</p></div>
+  <aside><div class="bill"><a class="top" href="#test">${sunday}<strong>Sunday<br>test</strong>This week’s pieces and ten older ones</a><a href="#timeline"><strong>Timeline</strong>Put them in year order</a><a href="#unseen"><strong>Unseen</strong>Your extra picks, guessed cold</a><a href="#buzzer"><strong>Buzzer</strong>First to buzz answers</a><a href="#bingo"><strong>Bingo</strong>A card on every phone</a></div>
+  <h3 class="big">Save to GitHub</h3><p class="gap soft">Changes live in this browser until you download pieces.js and replace the one in your repo.</p><div class="row"><button data-a="export">Download pieces.js</button></div></aside></div>`;
+  const el = $('.seats'), b = el.querySelector(`[data-w="${sel}"]`); el.scrollLeft = keep ?? (b ? b.getBoundingClientRect().left + el.scrollLeft - innerWidth / 2 + 30 : 0);
 }
 function vListen(id) {
   const p = byId(id); if (!p?.yt) { location.hash = 'programme'; return; }
-  stageOn(true); curtain(true); G = { mode: 'listen', p }; V.innerHTML = answer(p); play(p);
+  stageOn(true); curtain(true); G = { mode: 'listen', p }; bill('Encore', p.unseen ? 'From the unseen pile' : `Week ${p.week}`); V.innerHTML = answer(p); play(p);
 }
 function vEdit(id) {
   const p = byId(id); stageOn(false); stop();
@@ -191,7 +239,7 @@ function rowsToPieces(rows, unseenPile) {
   }
   return { out, bad };
 }
-function addMany(l) { let n = 0; for (const p of l) { if (byId(idOf(p))) continue; put(p); n++; } save(); return n; }
+function addMany(l) { let n = 0; for (const p of l) { if (byId(idOf(p))) continue; put(p); n++; if (p.week) selWeek = p.week; } save(); return n; }
 const added = (n, l, bad) => `${n} added${l - n ? `, ${l - n} already there` : ''}${bad ? `, ${bad} row${bad > 1 ? 's' : ''} skipped (needs week, piece, composer and a known era)` : ''}. ${n ? '<a href="#programme">Add their recordings</a>' : ''}`;
 async function pull() {
   const url = $('#sheet').value, w = +$('#sheetweek').value, id = (url.match(/\/d\/([\w-]{20,})/) || [])[1], gid = (url.match(/gid=(\d+)/) || [])[1] || 0, o = $('#sheetout');
@@ -224,21 +272,26 @@ function vTest() {
   if (!pl.length) return need('Sunday test', 'None of your plan has a recording yet.');
   const weeks = [...new Set(pl.map(p => p.week))].sort((a, b) => a - b), cur = weeks.filter(w => w <= Math.max(1, weekNow())).pop() || weeks[0];
   bill('Sunday test', 'Curtain stays down until you answer');
-  const count = w => { const a = pl.filter(p => p.week === w).length, b = Math.min(10, pl.filter(p => p.week < w).length); return `${a} from week ${w}${b ? `, then ${b} older` : ''}. Each starts at a random spot.`; };
+  const count = w => { const a = pl.filter(p => p.week === w).length, b = Math.min(10, pl.filter(p => p.week < w).length); return `${a} from week ${w}${b ? `, then ${b} older, leaning towards ones you’ve missed or haven’t heard lately` : ''}. Each starts at a random spot.`; };
   V.innerHTML = `<h1>Sunday test</h1><form data-f="starttest" class="gap"><label style="max-width:260px">Week<select id="tw">${weeks.map(w => `<option value="${w}"${w === cur ? ' selected' : ''}>Week ${w}</option>`).join('')}</select></label><p class="gap" id="tc">${count(cur)}</p><button class="main">Start</button></form>`;
   $('#tw').onchange = e => $('#tc').textContent = count(+e.target.value);
 }
 function vUnseen() {
   stageOn(true); curtain(false); stop(); controls(); const l = ready(unseen());
-  if (!l.length) return need('Unseen', 'The pile is empty. Add pieces outside your plan and choose “Unseen pile”. Titles stay hidden in the programme, so a friend can paste in a list without spoiling it.');
+  if (!l.length) return need('Unseen', 'The pile is empty. Add pieces outside your plan and choose “Unseen pile”. Titles stay hidden in the house, so a friend can paste in a list without spoiling it.');
   const tried = id => S.log.filter(x => x.id === id).length, fresh = l.filter(p => !tried(p.id)).length;
   bill('Unseen', 'Era, composer, instruments, two clues');
   V.innerHTML = `<h1>Unseen</h1><p class="gap">${fresh} of ${l.length} not guessed yet. Those come first, 10 a round.</p><button class="main" data-a="startunseen">Start</button>`;
 }
+// older pieces: recent misses, never-tested and long-unheard ones are likelier, but it's still a draw
+function older(l, n) {
+  const w = p => { const h = S.log.filter(x => x.id === p.id), last = h.at(-1); return !last ? 4 : (last.ok ? 1 : 5) + Math.min(6, (Date.now() - last.at) / 6048e5) * .5; };
+  return l.map(p => [Math.random() ** (1 / w(p)), p]).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]);
+}
 function startRound(mode, deck, week) { G = { mode, deck, week, i: 0, res: [] }; ask(); }
 function ask() {
   const p = G.deck[G.i], un = G.mode === 'unseen'; G.p = p; G.g = {}; curtain(false);
-  bill(`${G.i + 1} of ${G.deck.length}`, un ? 'Unseen' : p.week === G.week ? 'This week' : 'An older one');
+  lamps(); bill(`${G.i + 1} of ${G.deck.length}`, un ? 'Unseen' : p.week === G.week ? 'This week' : 'An older one');
   V.innerHTML = `<form data-f="guess"><div class="two">${un ? '' : '<label>Piece<input name="piece" autocomplete="off"></label>'}<label>Composer<input name="composer" autocomplete="off"></label>${un ? '<label>Instruments, main one first<input name="lead" autocomplete="off"></label><label>Two clues<input name="why" autocomplete="off"></label>' : ''}</div>
   <div class="row gap" role="group" aria-label="Era">${ERAS.map(e => `<button type="button" data-a="era" data-e="${e}" aria-pressed="false">${e}</button>`).join('')}</div><div class="row gap"><button class="main">Raise the curtain</button><button type="button" class="plain" data-a="quit">Stop here</button></div></form>`;
   play(p, 'random'); V.querySelector('input').focus({ preventScroll: true });
@@ -264,7 +317,7 @@ function summary() {
   G.tsv = r.map(({ p, g, m }) => [wk, g.era, g.composer, g.lead, g.why, okEra(g.era, p) ? g.era : p.era, p.composer, p.title, m.lead ? 'TRUE' : 'FALSE'].map(cell).join('\t')).join('\n');
   V.innerHTML = `<p class="tally">${un ? c('era') : n} / ${r.length}</p><p>${un ? `Eras right. Composer ${c('composer')}, lead instrument ${c('lead')}.` : `For your Weeks tab: Cards right ${n}, Cards tested ${r.length}. Eras right: ${c('era')}.`}</p>
   ${un ? '<div class="row"><button class="main" data-a="tsv">Copy rows for Blind guesses</button></div>' : ''}
-  <section class="week"><h2>How it went</h2>${r.map(({ p, g, ok }) => `<div class="piece"><span class="who">${esc(p.composer)}</span><span class="what">${esc(p.title)}<small>${ok ? 'Right' : `You said: ${esc([g.piece, g.composer].filter(Boolean).join(', ') || 'nothing')}`}</small></span><a class="btn" href="#listen-${esc(p.id)}">Listen</a></div>`).join('')}</section>`;
+  <section class="week"><h2>How it went</h2>${r.map(({ p, g, ok }) => `<div class="piece">${face(p.composer)}<span class="what">${esc(p.title)}<small>${esc(p.composer)}. ${ok ? 'Right' : `You said: ${esc([g.piece, g.composer].filter(Boolean).join(', ') || 'nothing')}`}</small></span><a class="btn" href="#listen-${esc(p.id)}">Listen</a></div>`).join('')}</section>`;
 }
 
 /* ---------- games ---------- */
@@ -304,14 +357,14 @@ function vBuzzer() {
   bill('Buzzer', 'Hands on keys'); V.innerHTML = `<h1>Buzzer</h1><p class="gap">One screen. Tap your pad or press your key, say your answer, then raise the curtain. One point each for composer, piece and era.</p><form data-f="startbz">${names(2, ['Player 1', 'Player 2'])}<button class="main gap">Start</button></form>`;
 }
 function bzTurn() {
-  if (!G.deck.length) { stop(); controls(); curtain(false); bill('Fin'); const o = [...G.who].sort((a, b) => b.s - a.s); V.innerHTML = `<h1>Final scores</h1>${o.map(w => `<div class="piece"><span class="who">${esc(w.n)}</span><span class="what">${w.s} point${w.s === 1 ? '' : 's'}</span></div>`).join('')}<div class="row gap"><a class="btn main" href="#buzzer" data-a="reload">Play again</a></div>`; return; }
+  if (!G.deck.length) { stop(); controls(); curtain(false); bill('Fin'); const o = [...G.who].sort((a, b) => b.s - a.s); V.innerHTML = `<h1>Final scores</h1>${o.map(w => `<div class="piece"><div class="face"><span>${esc(w.n[0])}</span></div><span class="what">${esc(w.n)}<small>${w.s} point${w.s === 1 ? '' : 's'}</small></span></div>`).join('')}<div class="row gap"><a class="btn main" href="#buzzer" data-a="reload">Play again</a></div>`; return; }
   G.p = G.deck.pop(); G.out = []; G.in = null; curtain(false); play(G.p, 'random'); pads();
 }
 function pads() {
   const b = G.in != null; bill(b ? G.who[G.in].n : 'Listening', b ? 'Your answer?' : 'Buzz when you know it');
   V.innerHTML = `<div class="pads">${G.who.map((w, i) => `<button data-a="buzz" data-i="${i}" class="${G.in === i ? 'in' : ''}" ${b && G.in !== i || G.out.includes(i) ? 'disabled' : ''}>${esc(w.n)}<small>Key ${KEYS[i].toUpperCase()}, ${w.s} point${w.s === 1 ? '' : 's'}</small></button>`).join('')}</div><div class="row gap">${b ? '<button data-a="wrong">Wrong, keep playing</button>' : ''}<button class="main" data-a="bzreveal">${b ? 'Raise the curtain' : 'Nobody knows'}</button></div>`;
 }
-function buzz(i) { if (G?.mode !== 'buzzer' || G.in != null || G.out.includes(i) || !G.who[i] || $('#stage').classList.contains('open')) return; G.in = i; try { yt.pauseVideo(); } catch {} pads(); }
+function buzz(i) { if (G?.mode !== 'buzzer' || G.in != null || G.out.includes(i) || !G.who[i] || $('#theatre').classList.contains('open')) return; G.in = i; try { yt.pauseVideo(); } catch {} pads(); }
 
 const CATS = ['Composer', 'Era', 'Piece', 'Year within 20', 'Lead instrument'];
 function vBingo() {
@@ -337,7 +390,7 @@ const acts = {
   seek: b => { yt?.seekTo?.(+b.dataset.t, true); yt?.playVideo?.(); },
   delnote: b => { S.gone['n' + b.dataset.n] = 1; S.notes = S.notes.filter(n => n.at != b.dataset.n); save(); $('#notes').innerHTML = noteList(G.p); },
   edit: b => vEdit(b.dataset.id), home: () => vProgramme(), del: b => { if (confirm('Delete this piece?')) { S.gone[b.dataset.id] = Date.now(); delete S.pieces[b.dataset.id]; save(); vProgramme(); } },
-  showun: () => { G = { show: !G?.show }; vProgramme(); }, export: exportFile,
+  showun: () => { showUn = !showUn; vProgramme(); }, week: b => { selWeek = +b.dataset.w; vProgramme(); $('.seats').querySelector(`[data-w="${selWeek}"]`)?.focus({ preventScroll: true }); }, export: exportFile,
   startunseen: () => { const l = shuffle(ready(unseen())), n = p => S.log.filter(x => x.id === p.id).length; startRound('unseen', l.sort((a, b) => n(a) - n(b)).slice(0, 10)); },
   era: b => { G.g.era = b.dataset.e; V.querySelectorAll('[data-a=era]').forEach(x => x.setAttribute('aria-pressed', x === b)); },
   mark: b => { const k = b.dataset.k, v = G.m[k] = !G.m[k]; b.setAttribute('aria-pressed', v); b.textContent = v ? 'Right' : 'Wrong'; }, next, quit: summary,
@@ -354,15 +407,16 @@ const forms = {
   note: () => { const i = $('#notetext'), t = Math.floor(yt?.getCurrentTime?.() || 0); if (!i.value.trim()) return i.focus(); S.notes.push({ piece: G.p.id, t, text: i.value.trim(), at: Date.now() }); save(); i.value = ''; $('#notes').innerHTML = noteList(G.p); },
   link: f => { const i = f.querySelector('input'), y = parseYt(i.value); if (!y) { i.setCustomValidity('Paste a YouTube video link'); i.reportValidity(); i.oninput = () => i.setCustomValidity(''); return; } put({ ...byId(f.dataset.id), ...y }); save(); const at = scrollY; vProgramme(); scrollTo(0, at); },
   edit: f => { const p = fromForm(f, byId(f.dataset.id)); if (p) { put(p); save(); vProgramme(); } },
-  one: f => { const p = fromForm(f); if (!p) return; if (byId(idOf(p))) { $('#formerr').textContent = 'That piece is already in.'; return; } put(p); save(); vAdd(); $('#formerr').textContent = `${p.title} added.`; },
+  one: f => { const p = fromForm(f); if (!p) return; if (byId(idOf(p))) { $('#formerr').textContent = 'That piece is already in.'; return; } put(p); if (p.week) selWeek = p.week; save(); vAdd(); $('#formerr').textContent = `${p.title} added.`; },
   paste: () => { const un = $('#pastewhere').value === 'unseen', { out, bad } = rowsToPieces(table($('#rows').value, '\t'), un); $('#pasteout').innerHTML = added(addMany(out), out.length, bad); },
-  sheet: pull, starttest: () => { const w = +$('#tw').value, l = ready(planned()); startRound('test', [...shuffle(l.filter(p => p.week === w)), ...shuffle(l.filter(p => p.week < w)).slice(0, 10)], w); },
+  sheet: pull, starttest: () => { const w = +$('#tw').value, l = ready(planned()); startRound('test', [...shuffle(l.filter(p => p.week === w)), ...older(l.filter(p => p.week < w), 10)], w); },
   guess: f => { Object.assign(G.g, Object.fromEntries(new FormData(f))); marked(); },
   starttl: () => startTl(getNames().slice(0, 6)), startbz: () => { G = { mode: 'buzzer', who: getNames().map(n => ({ n, s: 0 })), deck: pool() }; bzTurn(); }
 };
 document.addEventListener('submit', e => { const f = e.target.closest('[data-f]'); if (f) { e.preventDefault(); forms[f.dataset.f](f); } });
-document.addEventListener('keydown', e => { if (G?.mode === 'buzzer' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) { const i = KEYS.indexOf(e.key.toLowerCase()); if (i >= 0) buzz(i); } });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.box')) { e.preventDefault(); acts.week(e.target.closest('.box')); return; } if (G?.mode === 'buzzer' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) { const i = KEYS.indexOf(e.key.toLowerCase()); if (i >= 0) buzz(i); } });
 
+document.querySelector('.drape.l').innerHTML = drawCurtain('a'); document.querySelector('.drape.r').innerHTML = drawCurtain('b'); document.querySelector('.valance').innerHTML = drawValance();
 const routes = { programme: vProgramme, test: vTest, unseen: vUnseen, timeline: vTimeline, buzzer: vBuzzer, bingo: vBingo, add: vAdd, card: vCard };
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'programme'; G = null; $('#popnote').classList.remove('on'); lastT = 0;

@@ -6,35 +6,33 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Second Hearing</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <a class="name" href="#programme">Second Hearing</a>
-  <nav>
-    <a href="#programme">Programme</a><a href="#test">Sunday test</a><a href="#unseen">Unseen</a><a href="#timeline">Timeline</a><a href="#buzzer">Buzzer</a><a href="#bingo">Bingo</a><a href="#add">Add pieces</a>
-  </nav>
+  <nav><a href="#programme">The house</a><a href="#test">Sunday test</a><a href="#unseen">Unseen</a><a href="#timeline">Timeline</a><a href="#buzzer">Buzzer</a><a href="#bingo">Bingo</a><a href="#add">Add pieces</a></nav>
 </header>
-<section id="stage" aria-label="Stage">
-  <div class="arch">
-    <div class="house">
-      <div id="yt"></div>
-      <div class="drape l"></div><div class="drape r"></div>
-      <svg class="pelmet" viewBox="0 0 800 70" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 0H800V34Q750 74 700 34Q650 74 600 34Q550 74 500 34Q450 74 400 34Q350 74 300 34Q250 74 200 34Q150 74 100 34Q50 74 0 34Z" fill="#5d0917"/>
-        <path d="M800 34Q750 74 700 34Q650 74 600 34Q550 74 500 34Q450 74 400 34Q350 74 300 34Q250 74 200 34Q150 74 100 34Q50 74 0 34" fill="none" stroke="#d9b25c" stroke-width="4"/>
-      </svg>
-      <div id="bill"></div>
-      <p id="popnote" role="status"></p>
+<div id="theatre">
+  <section id="stage" aria-label="Stage" hidden>
+    <div class="frieze"><div id="bill"></div></div>
+    <div class="arch">
+      <i class="col"></i>
+      <div class="house">
+        <div id="yt"></div>
+        <div class="drape l"></div><div class="drape r"></div>
+        <div class="valance"></div>
+        <p id="popnote" role="status"></p>
+      </div>
+      <i class="col"></i>
     </div>
-  </div>
-  <div id="controls"></div>
-</section>
-<main id="view"></main>
+    <div class="boards"><div id="lamps"></div><div id="controls"></div></div>
+  </section>
+  <main id="view"></main>
+</div>
 <script src="pieces.js"></script>
 <script src="reference.js"></script>
+<script src="house.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
