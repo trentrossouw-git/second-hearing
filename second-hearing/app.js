@@ -12,7 +12,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Ma
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const secs = s => { s = String(s ?? '').trim(); if (!s) return 0; if (/h|m|s/.test(s)) { const g = u => +(s.match(new RegExp('(\\d+)' + u)) || [])[1] || 0; return g('h') * 3600 + g('m') * 60 + g('s'); } return s.split(':').reduce((a, b) => a * 60 + (+b || 0), 0); };
 
-let S = { pieces: {}, notes: [], gone: {}, log: [], sheet: '', names: [], card: null };
+let S = { pieces: {}, notes: [], gone: {}, log: [], heard: {}, sheet: '', names: [], card: null };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 let saveFailed = false;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch { saveFailed = true; } };
@@ -131,15 +131,16 @@ new MutationObserver(() => { if (V.querySelector('[data-face]')) hang(V); const 
 
 /* ---------- shared ---------- */
 const html = h => { V.innerHTML = h; };
+const met = p => !!S.heard[p.id] || S.log.some(x => x.id === p.id); // wildcards stay hidden until met
 const surname = c => plain(c).split(' ').length > 2 && !/ (des|ii)/i.test(c) ? c.split(' ').pop() : c;
 const noteList = p => `<ul class="notes">${notesFor(p.id).map(n => `<li><button class="text" data-a="seek" data-t="${+n.t}">${clock(n.t)}</button><span>${esc(n.text)}</span><button class="text" data-a="delnote" data-n="${+n.at}" aria-label="Delete note">×</button></li>`).join('')}</ul>`;
 function band(p) { // "Violin, with strings and harpsichord."
   const end = t => esc(t).replace(/\.?$/, '.'), cap = t => t[0].toUpperCase() + t.slice(1);
   return !p.lead ? (p.inst ? end(cap(p.inst)) : '') : !p.inst ? esc(p.lead) + ' alone.' : /unaccompanied|varies|version|recording|often|depends/i.test(p.inst + p.lead) ? `${end(p.lead)} ${end(cap(p.inst))}` : `${esc(p.lead)}, with ${end(p.inst.replace(/, ([^,]*)$/, ' and $1'))}`;
 }
-const answer = (p, foot = '', top = '') => `<div class="stack">${top}<h1>${esc(p.title)}</h1><div class="who">${face(p.composer)}<p>${esc(fullName(p.composer))}<br><span class="soft" id="who"></span></p></div>
+const answer = (p, foot = '', top = '') => (p.unseen && !S.heard[p.id] && (S.heard[p.id] = 1, save()), `<div class="stack">${top}<h1>${esc(p.title)}</h1><div class="who">${face(p.composer)}<p>${esc(fullName(p.composer))}<br><span class="soft" id="who"></span></p></div>
   <p>${esc([p.year && p.year[0].toUpperCase() + p.year.slice(1), p.era].filter(Boolean).join(', '))}. ${band(p)}</p><p class="wiki" id="wiki" data-todo="1">&nbsp;</p>
-  <div><div id="notes">${noteList(p)}</div><form data-f="note" class="addnote"><span class="soft" id="notetime">${clock(lastT)}</span><input id="notetext" aria-label="Note" placeholder="Add a note" autocomplete="off"><button class="text">Save</button></form></div></div>${foot}`;
+  <div><div id="notes">${noteList(p)}</div><form data-f="note" class="addnote"><span class="soft" id="notetime">${clock(lastT)}</span><input id="notetext" aria-label="Note" placeholder="Add a note" autocomplete="off"><button class="text">Save</button></form></div></div>${foot}`);
 const empty = () => { idle(); html('<h1 class="huge">No<br>music</h1><div class="stack"><p>Add a recording first.</p><a class="pill main" href="#pieces">Pieces</a></div>'); };
 
 /* ---------- home ---------- */
@@ -153,10 +154,10 @@ function vHome() {
 }
 
 /* ---------- pieces ---------- */
-let showUn = false;
+let showUn = false, from = 'home'; // from: where Back goes
 const score = id => { const l = S.log.filter(x => x.id === id); return l.length ? `${l.filter(x => x.ok).length}/${l.length}` : ''; };
 function pieceRow(p) {
-  const hid = p.unseen && !S.log.some(x => x.id === p.id) && !showUn, id = esc(p.id);
+  const hid = p.unseen && !met(p) && !showUn, id = esc(p.id);
   return `<div class="piece"><span class="what">${hid ? '<span class="soft">Hidden</span>' : p.yt ? `<a href="#listen-${id}">${esc(p.title)}</a>` : esc(p.title)}</span><span class="soft">${hid ? '' : esc(p.composer)}</span><span class="soft">${hid ? '' : score(p.id) || esc(p.year)}</span><button class="text" data-a="edit" data-id="${id}">Edit</button>
   ${p.yt ? '' : `<form data-f="link" data-id="${id}"><input aria-label="YouTube link for ${hid ? 'hidden piece' : esc(p.title)}" placeholder="YouTube link"><button>Save</button><a class="pill" href="${esc(findUrl(p))}" target="_blank" rel="noopener">Search</a></form>`}</div>`;
 }
@@ -164,14 +165,14 @@ function vPieces() {
   wide(); const pl = planned(), un = unseen(), ws = [...new Set(pl.map(p => p.week))].sort((a, b) => b - a);
   html(`<div class="row" style="justify-content:space-between"><h1>Pieces</h1><div class="row"><a class="pill" href="#add">Add</a><button data-a="export">Download pieces.js</button></div></div>${saveFailed ? '<p class="err gap">This browser isn’t saving changes.</p>' : ''}
   ${ws.map(w => `<section class="week"><div class="head"><h2>Week ${w}</h2><span class="soft">${weekDates(w)}</span>${ready(pl).some(p => p.week === w) ? `<a class="pill" href="#test-${w}">Test</a>` : ''}</div>${pl.filter(p => p.week === w).map(pieceRow).join('')}</section>`).join('')}
-  ${un.length ? `<section class="week"><div class="head"><h2>Unseen</h2><span class="soft">${un.length}</span><button data-a="showun">${showUn ? 'Hide' : 'Show'}</button></div>${un.map(pieceRow).join('')}</section>` : ''}`);
+  ${un.length ? `<section class="week"><div class="head"><h2>Wildcards</h2><span class="soft">${un.length}</span><button data-a="showun">${showUn ? 'Hide' : 'Show'}</button></div>${un.map(pieceRow).join('')}</section>` : ''}`);
 }
-function vListen(id) { const p = byId(id); if (!p?.yt) { location.hash = 'pieces'; return; } G = { mode: 'listen', p }; split('open'); html(answer(p)); play(p); }
+function vListen(id) { const p = byId(id); if (!p?.yt) { location.hash = 'pieces'; return; } G = { mode: 'listen', p }; split('open'); html(answer(p, '', `<a class="soft" style="align-self:flex-start" href="#${from}">← Back</a>`)); play(p); }
 function vEdit(id) { wide(); html(`<h1>Edit</h1><form data-f="edit" data-id="${esc(id)}" class="gap">${fields(byId(id))}<div class="row gap"><button class="main">Save</button><button type="button" data-a="topieces">Cancel</button><button type="button" class="text" data-a="del" data-id="${esc(id)}">Delete</button></div></form>`); scrollTo(0, 0); }
 const fields = (p = {}) => `<div class="two">
   <label>Piece<input name="title" required value="${esc(p.title)}"></label><label>Composer<input name="composer" required value="${esc(p.composer)}"></label>
   <label>Year<input name="year" value="${esc(p.year)}"></label><label>Era<select name="era">${ERAS.map(e => `<option${e === p.era ? ' selected' : ''}>${e}</option>`).join('')}</select></label>
-  <label>List<select name="where"><option value="plan">Weekly</option><option value="unseen"${p.unseen ? ' selected' : ''}>Unseen</option></select></label><label>Week<input name="week" type="number" min="1" max="53" value="${esc(p.week || nextWeek())}"></label>
+  <label>List<select name="where"><option value="plan">Plan</option><option value="unseen"${p.unseen ? ' selected' : ''}>Wildcards</option></select></label><label>Week<input name="week" type="number" min="1" max="53" value="${esc(p.week || nextWeek())}"></label>
   <label>YouTube link<input name="yt" value="${esc(p.yt ? 'https://youtu.be/' + p.yt : '')}"></label><div class="two" style="grid-template-columns:1fr 1fr"><label>Start<input name="start" value="${p.start ? clock(p.start) : ''}" placeholder="0:00"></label><label>End<input name="end" value="${p.end ? clock(p.end) : ''}"></label></div>
   <label>Lead instrument<input name="lead" value="${esc(p.lead)}"></label><label>Other instruments<input name="inst" value="${esc(p.inst)}"></label>
   <label>Wikipedia article<input name="wiki" value="${esc(p.wiki)}"></label></div><p class="err gap" id="formerr" role="alert"></p>`;
@@ -186,7 +187,7 @@ function fromForm(f, old = {}) {
 /* ---------- adding ---------- */
 const nextWeek = () => Math.max(0, ...planned().map(p => p.week || 0)) + 1;
 function vAdd() {
-  wide(); html(`<h1>Add</h1><div class="two gap" style="gap:44px 60px"><form data-f="paste" class="stack"><h2>Paste rows</h2><p class="soft">From the Pieces tab, Week to Era.</p><label>Rows<textarea id="rows" rows="5" required></textarea></label><label>List<select id="pastewhere"><option value="plan">Weekly</option><option value="unseen">Unseen</option></select></label><button class="main">Add</button><p id="pasteout" role="status"></p></form>
+  wide(); html(`<h1>Add</h1><div class="two gap" style="gap:44px 60px"><form data-f="paste" class="stack"><h2>Paste rows</h2><p class="soft">From the Pieces tab, Week to Era.</p><label>Rows<textarea id="rows" rows="5" required></textarea></label><label>List<select id="pastewhere"><option value="plan">Plan</option><option value="unseen">Wildcards</option></select></label><button class="main">Add</button><p id="pasteout" role="status"></p></form>
   <form data-f="sheet" class="stack"><h2>From the sheet</h2><p class="soft">The sheet has to be shared by link.</p><label>Link to the Pieces tab<input id="sheet" required value="${esc(S.sheet)}"></label><label>Week<input id="sheetweek" type="number" min="1" max="53" value="${nextWeek()}"></label><button class="main">Get</button><p id="sheetout" role="status"></p></form></div>
   <section class="big"><h2>One piece</h2><form data-f="one" class="gap">${fields()}<button class="main gap">Add</button></form></section>`);
 }
@@ -248,8 +249,8 @@ function vTest(w) {
   round('test', [...shuffle(pl.filter(p => p.week === week)), ...older(pl.filter(p => p.week < week), 10)]);
 }
 function vUnseen() {
-  const l = shuffle(ready(unseen())), n = p => S.log.filter(x => x.id === p.id).length;
-  if (!l.length) { idle(); return html('<h1>Unseen</h1><div class="stack"><p>Nothing here yet. Add extra pieces to the Unseen list. Their names stay hidden until you guess them.</p><a class="pill main" href="#add">Add</a></div>'); }
+  const l = shuffle(ready(unseen())), n = p => S.log.filter(x => x.id === p.id).length * 2 + (S.heard[p.id] ? 1 : 0);
+  if (!l.length) { idle(); return html('<h1 class="huge" style="font-size:clamp(64px,7vw,104px)">Wildcard</h1><div class="stack"><p>Add pieces that aren’t on your plan. Names stay hidden until you hear them.</p><a class="pill main" href="#add">Add</a></div>'); }
   round('unseen', l.sort((a, b) => n(a) - n(b)).slice(0, 10));
 }
 function round(mode, deck) { G = { mode, deck, i: 0, res: [] }; ask(); }
@@ -277,12 +278,12 @@ function summary() {
   idle(); const cell = s => String(s ?? '').replace(/[\t\n"]/g, ' '), wk = Math.max(0, weekNow());
   G.tsv = r.map(({ p, g, m }) => [wk, g.era, g.composer, g.lead, g.why, okEra(g.era, p) ? g.era : p.era, p.composer, p.title, m.lead ? 'TRUE' : 'FALSE'].map(cell).join('\t')).join('\n');
   html(`<div class="short">${r.map(({ p, ok }) => `<div class="piece"><span class="what" style="font-size:18px"><a href="#listen-${esc(p.id)}">${esc(p.title)}</a></span><span class="${ok ? 'soft' : 'err'}">${ok ? '✓' : '✗'}</span></div>`).join('')}</div>
-  <div class="stack" style="gap:30px"><p class="huge" style="font-weight:500">${n}<span>/${r.length}</span></p><p class="soft">${un ? `Eras ${n}. Composers ${c('composer')}. Lead instruments ${c('lead')}.` : `Cards right ${n}. Cards tested ${r.length}. Eras ${c('era')}.`}</p><div class="row">${un ? '<button data-a="tsv">Copy for sheet</button>' : ''}<a class="pill main" href="#home">Done</a></div></div>`);
+  <div class="stack" style="gap:30px"><p class="huge" style="font-weight:500">${n}<span>/${r.length}</span></p>${un ? `<p class="soft">Eras ${n}. Composers ${c('composer')}. Lead instruments ${c('lead')}.</p>` : ''}<div class="row">${un ? '<button data-a="tsv">Copy for sheet</button>' : ''}<a class="pill main" href="#home">Done</a></div></div>`);
 }
 
 /* ---------- games ---------- */
-function vGames() { idle(); html('<div></div><div class="games"><a href="#timeline">Timeline</a><a href="#buzzer">Buzzer</a><a href="#bingo">Bingo</a><a href="#unseen">Unseen</a></div>'); }
-const pool = () => shuffle(ready(all()).filter(p => !p.unseen || S.log.some(x => x.id === p.id)));
+function vGames() { idle(); html('<div></div><div class="games"><a href="#timeline">Timeline</a><a href="#buzzer">Buzzer</a><a href="#bingo">Bingo</a><a href="#wildcard">Wildcard</a></div>'); }
+const pool = () => shuffle(ready(all())); // plan and wildcards
 const setup = (name, how, f, d) => html(`<form data-f="${f}" id="setup" class="stack"><p>${how}</p>${d ? `<label>Players<input id="players" value="${esc((S.names.length >= d.length ? S.names : d).join(', '))}"></label>` : ''}<p class="err" id="setuperr" role="alert"></p></form><div class="stack" style="gap:30px"><h1 class="huge" style="font-size:clamp(64px,7vw,104px)">${name}</h1><button class="main" form="setup">Start</button></div>`);
 const getNames = () => { S.names = $('#players').value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 8); save(); return S.names.length ? S.names : ['Me']; };
 const again = h => `<a class="pill main" href="#${h}" data-a="reload">Again</a>`;
@@ -324,7 +325,7 @@ function buzz(i) { if (G?.mode !== 'buzzer' || G.in != null || G.out.includes(i)
 const CATS = ['Composer', 'Era', 'Piece', 'Year within 20', 'Lead instrument'];
 function vBingo() {
   if (!pool().length) return empty(); idle(); const url = location.href.split('#')[0] + '#card';
-  setup('Bingo', 'Everyone opens a card. Right answer, mark a square. Five in a row wins.', 'startbingo'); $('#setup').insertAdjacentHTML('beforeend', `<div id="qr"></div><a class="soft" style="overflow-wrap:anywhere" href="#card" target="_blank">${esc(url)}</a>`);
+  setup('Bingo', 'Scan the QR code to create a bingo card.<br>If you correctly identify a square, you get to mark it off.<br>You can only mark off one square per piece, and first to five in a row wins!', 'startbingo'); $('#setup').insertAdjacentHTML('beforeend', `<div id="qr"></div><a class="soft" style="overflow-wrap:anywhere" href="#card" target="_blank">${esc(url)}</a>`);
   const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.onload = () => { const q = qrcode(0, 'M'); q.addData(url); q.make(); if ($('#qr')) $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0 }); }; document.head.append(s);
 }
 function bingoTurn() { if (!G.deck.length) G.deck = pool(); G.p = G.deck.pop(); G.c = Math.random() * 5 | 0; split('shut'); html(`<div></div><div class="stack" style="gap:30px"><h1 class="huge" style="font-size:clamp(56px,6vw,90px)">${CATS[G.c]}</h1><button class="main" data-a="bgreveal">Open</button></div>`); play(G.p, 'random'); scrollTo(0, 0); }
@@ -365,10 +366,11 @@ const forms = {
 document.addEventListener('submit', e => { const f = e.target.closest('[data-f]'); if (f) { e.preventDefault(); forms[f.dataset.f](f); } });
 document.addEventListener('keydown', e => { if (G?.mode === 'buzzer' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) { const i = KEYS.indexOf(e.key.toLowerCase()); if (i >= 0) buzz(i); } });
 
-const routes = { home: vHome, pieces: vPieces, games: vGames, unseen: vUnseen, timeline: vTimeline, buzzer: vBuzzer, bingo: vBingo, add: vAdd, card: vCard };
+const routes = { home: vHome, pieces: vPieces, games: vGames, wildcard: vUnseen, timeline: vTimeline, buzzer: vBuzzer, bingo: vBingo, add: vAdd, card: vCard };
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home'; stop(); G = null; lastT = 0; scrollTo(0, 0);
-  const tab = /^(timeline|buzzer|bingo|unseen)$/.test(h) ? 'games' : h; document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + tab));
+  const tab = /^(timeline|buzzer|bingo|wildcard)$/.test(h) ? 'games' : h; document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + tab));
+  if (h === 'home' || h === 'pieces') from = h; else if (!h.startsWith('listen-')) from = 'home';
   if (h.startsWith('listen-')) return vListen(h.slice(7)); if (/^test/.test(h)) return vTest(+h.split('-')[1]); (routes[h] || vHome)();
 }
 addEventListener('hashchange', route); route();
