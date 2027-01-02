@@ -1,14 +1,14 @@
 import { shuffle, slack, yearOf } from './text';
 import type { Piece } from './types';
 
-/** Seven turns is about as many players as fit across the stage. */
-const MAX_TURNS = 7;
+/** There are ten musicians, and one of them is there from the start. */
+const MAX_TURNS = 9;
 
 /**
  * One piece to start from and the rest to place, the same number each. Different
  * years come up first. Null when there aren't enough to go round.
  */
-export function deal(pieces: Piece[], players: number): { first: Piece; deck: Piece[] } | null {
+export function deal(pieces: Piece[], players: number): { first: Piece; deck: Piece[]; spare: Piece[] } | null {
   const dated = shuffle(pieces.filter((p) => yearOf(p.year)));
   const seen = new Set<number>();
   const spread = dated.filter((p) => {
@@ -18,7 +18,7 @@ export function deal(pieces: Piece[], players: number): { first: Piece; deck: Pi
   const order = [...spread, ...dated.filter((p) => !spread.includes(p))];
   const turns = Math.min(Math.floor((order.length - 1) / players), Math.max(1, Math.floor(MAX_TURNS / players))) * players;
   if (turns < players) return null;
-  return { first: order[0]!, deck: order.slice(1, turns + 1) };
+  return { first: order[0]!, deck: order.slice(1, turns + 1), spare: order.slice(turns + 1) };
 }
 
 /** Every gap in the line where a piece fits. Vague dates get some leeway. */
