@@ -66,6 +66,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--red);box-sh
 .short .piece{grid-template-columns:minmax(0,1fr) auto}
 @media(max-width:700px){.piece{grid-template-columns:minmax(0,1fr) auto auto}.piece .what{grid-column:1/-1}.short .piece .what{grid-column:auto}.piece form input{flex-basis:130px}}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:26px 36px}.gap{margin-top:26px}.big{margin-top:60px}
+.add{max-width:720px}.add textarea{font-size:20px;min-height:46px;padding:8px 0;resize:none;field-sizing:content;overflow-wrap:anywhere}.add .lock{margin-top:60px}.newlist{width:150px}
+summary{cursor:pointer;color:var(--soft);width:fit-content;min-height:44px;display:flex;align-items:center}summary::-webkit-details-marker{display:none}summary:hover{color:var(--red)}details[open]>summary{margin-bottom:10px}
 .games a{display:block;font-size:clamp(40px,4.9vw,70px);line-height:1.08;letter-spacing:-.05em;font-weight:500}
 .pads{display:grid;gap:10px}.pads button{min-height:96px;border-radius:20px;justify-content:space-between;padding:0 24px;font-size:30px;letter-spacing:-.03em}.pads small{font-size:16px;letter-spacing:0}.pads button.in{background:var(--red);color:#fff;opacity:1}
 .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:560px}.grid button{aspect-ratio:1;padding:0;border-radius:14px;font-size:clamp(11.5px,2.7vw,17px);line-height:1.2}

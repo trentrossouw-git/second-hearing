@@ -44,7 +44,7 @@ npm run migrate:local          # makes the database, with the lists in it
 npm run dev                    # http://localhost:5173, app and API together
 ```
 
-To try editing, type the key from `.dev.vars` into Add > Shared lists.
+To try editing, type the key from `.dev.vars` into Add, which Pieces > Unlock opens.
 
 YouTube links are only worked out with `npm run dev:ai`, which uses the real model, so run `npx cf auth login` first.
 
@@ -59,11 +59,9 @@ npm run test:e2e               # the real Worker and a fresh local D1
 
 ## Changing the lists
 
-**With the edit key**, in Add > Shared lists, what you add, edit or delete is for everyone, and so are notes. **Without it**, changes stay in that browser. If you enter the key later, Add offers to share what was only there.
+Press **Unlock** in Pieces and enter the edit key. **Add** then appears in the menu, and everything you add, edit or delete is for everyone, and so are notes. Without the key, changes to planned pieces and notes stay in that browser.
 
-**Start from a YouTube link**, also with the edit key, fills in the form with what the video probably is. Check it before adding: the year, era and instruments are guesses.
-
-**Paste rows** takes rows copied from any spreadsheet, or CSV, with column names. Piece and Composer are needed. Week, Year, Era, YouTube, Start, End, Lead, Instruments, Wikipedia, Recording and Tempo are optional. Rows with a Week go on the plan. A piece needs a YouTube link before it's played.
+**Add** takes a YouTube link, or several with one on each line, and fills in what each video probably is. Check it, pick who it's for, and press Add. The year and era are guesses. Tempo is for you to fill in, in beats a minute, and sets how fast the conductor goes in Timeline. Everything else is under More.
 
 **Pieces > Download as CSV** gives you everything as a spreadsheet, which is also a backup.
 

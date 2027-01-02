@@ -1,29 +1,36 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { PieceFields, nextWeek, readFields } from '../components/PieceFields';
+import { EditPiece } from '../components/EditPiece';
+import { PieceFields, readFields } from '../components/PieceFields';
 import { useAction } from '../hooks/useAction';
 import { useRefreshLibrary, type PageProps } from '../hooks/useLibrary';
 import { addNotes, addPieces, checkKey, lookUp } from '../lib/api';
-import { dropOwn, keepPiece, update, useBrowserState } from '../lib/browser';
+import { browserState, dropOwn, update, useBrowserState } from '../lib/browser';
 import { setEditKey, useIsEditor } from '../lib/editKey';
 import { useStage } from '../lib/player';
-import { rowsToPieces, table } from '../lib/rows';
-import { idOf, parseYt, plain } from '../lib/text';
-import type { LocalPiece, Lookup, Piece } from '../lib/types';
-
-const COLUMNS = ['Week', 'Piece', 'Composer', 'Year', 'Era', 'YouTube'];
+import { idOf, parseLinks, plain, type Link } from '../lib/text';
+import type { Lookup, Piece } from '../lib/types';
 
 export function AddPage({ book }: PageProps) {
   useStage('wide', 'ajar');
   const editor = useIsEditor();
+  const [editing, setEditing] = useState<string | null>(null);
+  const chosen = editing ? book.byId(editing) : undefined;
+  if (chosen) return <EditPiece piece={chosen} book={book} onDone={() => setEditing(null)} />;
   return (
-    <>
+    <div className="add">
       <h1>Add</h1>
-      <div className="two gap" style={{ gap: '44px 60px' }}>
-        {editor ? <Editing book={book} /> : <Unlock />}
-        <PasteRows book={book} />
-      </div>
-      <OnePiece book={book} />
-    </>
+      {editor ? (
+        <>
+          <FromLinks book={book} onEdit={setEditing} />
+          <ShareOwn book={book} />
+          <button className="text lock" onClick={() => setEditKey('')}>
+            Lock
+          </button>
+        </>
+      ) : (
+        <Unlock />
+      )}
+    </div>
   );
 }
 
@@ -39,9 +46,7 @@ function Unlock() {
     });
   };
   return (
-    <form className="stack" onSubmit={submit}>
-      <h2>Shared lists</h2>
-      <p className="soft">With the edit key, what you add and change is for everyone. Without it, it stays in this browser.</p>
+    <form className="stack gap" onSubmit={submit}>
       <label>
         Edit key
         <input type="password" required autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
@@ -49,15 +54,179 @@ function Unlock() {
       <button className="main" disabled={busy}>
         {busy ? 'Checking...' : 'Unlock'}
       </button>
-      <p className="err" role="alert">
-        {error}
-      </p>
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
 
-/** Unlocked. Also where pieces and notes from before, kept in this browser, can be shared. */
-function Editing({ book }: PageProps) {
+/** The model makes up composers the video doesn't name, so those need a closer look. */
+function warning({ video, guess, problem }: Lookup): string {
+  if (!guess) return problem;
+  const surname = plain(guess.composer).split(' ').pop();
+  if (surname && !plain(`${video.title} ${video.channel}`).split(' ').includes(surname)) {
+    return `The video doesn’t name the composer, so check ${guess.composer} is right.`;
+  }
+  return '';
+}
+
+interface Found {
+  link: Link;
+  lookup: Lookup;
+}
+
+/** Paste links, check what each one turned out to be, and add it. */
+function FromLinks({ book, onEdit }: PageProps & { onEdit: (id: string) => void }) {
+  const looking = useAction();
+  const adding = useAction();
+  const refresh = useRefreshLibrary();
+  const box = useRef<HTMLTextAreaElement>(null);
+  /** Links still to do. The first is the one being looked up or checked. */
+  const [queue, setQueue] = useState<Link[]>([]);
+  const [found, setFound] = useState<Found | null>(null);
+  const [added, setAdded] = useState<{ id: string; title: string } | null>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
+
+  const next = (links: Link[]) => {
+    setQueue(links);
+    setFound(null);
+    adding.setError('');
+    looking.setError('');
+    const link = links[0];
+    if (!link) return;
+    void looking.run(async () => setFound({ link, lookup: await lookUp(link.yt) }));
+  };
+  const start = (text: string) => {
+    const { links, bad } = parseLinks(text);
+    setAdded(null);
+    setSkipped([]);
+    if (bad || !links.length) return looking.setError('That doesn’t look like a YouTube link.');
+    const known = new Map(book.all.filter((p) => p.yt).map((p) => [p.yt, p]));
+    setSkipped(links.flatMap(({ yt }) => known.get(yt)?.title ?? []));
+    next(links.filter(({ yt }) => !known.has(yt)));
+    if (box.current) box.current.value = '';
+  };
+  const add = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const read = readFields(e.currentTarget, undefined, true);
+    if ('problem' in read) return adding.setError(read.problem);
+    const id = idOf(read.piece);
+    if (book.byId(id)) return adding.setError('That piece is already in, with another recording.');
+    void adding.run(async () => {
+      await addPieces([{ id, piece: read.piece, lists: read.lists }]);
+      if (read.lists.length) update(() => ({ addTo: read.lists }));
+      await refresh();
+      setAdded({ id, title: read.piece.title });
+      next(queue.slice(1));
+    });
+  };
+
+  const left = queue.length;
+  const skip = (
+    <button type="button" onClick={() => next(queue.slice(1))}>
+      {left > 1 ? 'Skip' : 'Cancel'}
+    </button>
+  );
+  return (
+    <>
+      {!left && (
+        <form
+          className="gap"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(box.current?.value ?? '');
+          }}
+        >
+          <label>
+            YouTube links
+            <textarea
+              ref={box}
+              rows={1}
+              autoFocus
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="https://youtu.be/..."
+              onPaste={(e) => {
+                const text = e.clipboardData.getData('text');
+                // Anything else is left for the person to finish and press Enter.
+                if (e.currentTarget.value.trim() || parseLinks(text).bad || !parseLinks(text).links.length) return;
+                e.preventDefault();
+                start(text);
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }}
+            />
+          </label>
+        </form>
+      )}
+      <p className="gap" role="status" hidden={!added && !skipped.length && !looking.busy}>
+        {added && (
+          <>
+            {added.title} added.{' '}
+            <button type="button" className="text" style={{ minHeight: 0 }} onClick={() => onEdit(added.id)}>
+              Edit
+            </button>{' '}
+          </>
+        )}
+        {skipped.length > 0 && <span className="soft">Already in: {skipped.join(', ')}. </span>}
+        {looking.busy && <span className="soft">Looking...</span>}
+      </p>
+      {looking.error && (
+        <div className="gap">
+          <p className="err" role="alert">
+            {looking.error}
+          </p>
+          {left > 0 && (
+            <div className="row gap">
+              <button type="button" onClick={() => next(queue)}>
+                Try again
+              </button>
+              {skip}
+            </div>
+          )}
+        </div>
+      )}
+      {found && (
+        <form key={found.link.yt} className="gap" onSubmit={add}>
+          <p className="soft">
+            <a href={`https://youtu.be/${found.link.yt}`} target="_blank" rel="noopener">
+              {found.lookup.video.title}
+            </a>
+            {left > 1 && `, ${left - 1} more to go`}
+          </p>
+          {warning(found.lookup) && <p className="err">{warning(found.lookup)}</p>}
+          <div className="gap">
+            <PieceFields piece={draft(found)} book={book} editor lists={browserState().addTo ?? []} error={adding.error} />
+          </div>
+          <div className="row gap">
+            <button className="main" disabled={adding.busy}>
+              {adding.busy ? 'Adding...' : 'Add'}
+            </button>
+            {skip}
+          </div>
+        </form>
+      )}
+    </>
+  );
+}
+
+const draft = ({ link, lookup: { guess } }: Found): Piece => ({
+  id: '',
+  shared: false,
+  own: false,
+  lists: [],
+  ...(guess ?? { title: '', composer: '', year: '', era: '' }),
+  ...link,
+});
+
+/** Pieces and notes from before there was a database, which only this browser has. Most have none. */
+function ShareOwn({ book }: PageProps) {
   const refresh = useRefreshLibrary();
   const { busy, error, setError, run } = useAction();
   const { pieces: own, notes } = useBrowserState();
@@ -72,6 +241,7 @@ function Editing({ book }: PageProps) {
   ]
     .filter(Boolean)
     .join(' and ');
+  if (!count) return null;
 
   const share = (e: FormEvent) => {
     e.preventDefault();
@@ -88,234 +258,17 @@ function Editing({ book }: PageProps) {
     });
   };
   return (
-    <form className="stack" onSubmit={share}>
-      <h2>Shared lists</h2>
-      <p className="soft">Unlocked. What you add and change is for everyone.</p>
-      {count && (
-        <>
-          <p>This browser has {count} nobody else can see.</p>
-          {needsList && (
-            <label>
-              List for pieces not on the plan
-              <input value={list} onChange={(e) => setList(e.target.value)} />
-            </label>
-          )}
-        </>
-      )}
-      <div className="row">
-        {count && (
-          <button className="main" disabled={busy}>
-            {busy ? 'Sharing...' : 'Share them'}
-          </button>
-        )}
-        <button type="button" onClick={() => setEditKey('')}>
-          Lock
-        </button>
-      </div>
-      <p className="err" role="alert">
-        {error}
-      </p>
-    </form>
-  );
-}
-
-function PasteRows({ book }: PageProps) {
-  const editor = useIsEditor();
-  const refresh = useRefreshLibrary();
-  const { busy, error, run } = useAction();
-  const [done, setDone] = useState<{ added: number; already: number; bad: number } | null>(null);
-  const [copy, setCopy] = useState('Copy column names');
-
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const list = String(form.get('list') ?? '').trim();
-    const planned = editor ? !list : form.get('where') === 'plan';
-    setDone(null);
-    void run(async () => {
-      const { out, bad } = rowsToPieces(table(String(form.get('rows'))), planned);
-      const rows = new Map<string, LocalPiece>(out.map((p) => [idOf(p), p]));
-      const pieces = [...rows].map(([id, piece]) => ({ id, piece, lists: list ? [list] : [] }));
-      if (editor) {
-        const r = pieces.length ? await addPieces(pieces) : { added: 0, already: 0 };
-        await refresh();
-        return setDone({ ...r, bad });
-      }
-      const fresh = pieces.filter((p) => !book.byId(p.id));
-      for (const { id, piece } of fresh) {
-        const { week, unseen: _unseen, ...rest } = piece;
-        keepPiece(id, planned ? { ...rest, week } : { ...rest, unseen: true });
-      }
-      setDone({ added: fresh.length, already: pieces.length - fresh.length, bad });
-    });
-  };
-  const copyColumns = async () => {
-    try {
-      await navigator.clipboard.writeText(COLUMNS.join('\t'));
-      setCopy('Copied');
-    } catch {
-      setCopy(COLUMNS.join(', '));
-    }
-  };
-  return (
-    <form className="stack" onSubmit={submit}>
-      <h2>Paste rows</h2>
-      <p className="soft">From any spreadsheet, with its column names. Piece and Composer are needed.</p>
-      <label>
-        Rows
-        <textarea name="rows" rows={5} required />
-      </label>
-      {editor ? (
+    <form className="stack big" onSubmit={share}>
+      <p>This browser has {count} nobody else can see.</p>
+      {needsList && (
         <label>
-          List
-          <input name="list" list="lists" placeholder="Empty for the plan, by Week" autoComplete="off" />
-          <datalist id="lists">
-            {book.listNames
-              .filter((n) => n !== 'Plan' && n !== 'Wildcards')
-              .map((n) => (
-                <option key={n} value={n} />
-              ))}
-          </datalist>
-        </label>
-      ) : (
-        <label>
-          List
-          <select name="where">
-            <option value="plan">Plan</option>
-            <option value="unseen">Wildcards</option>
-          </select>
+          List for pieces not on the plan
+          <input value={list} onChange={(e) => setList(e.target.value)} />
         </label>
       )}
       <div className="row">
-        <button className="main" disabled={busy}>
-          {busy ? 'Adding...' : 'Add'}
-        </button>
-        <button type="button" onClick={() => void copyColumns()}>
-          {copy}
-        </button>
+        <button disabled={busy}>{busy ? 'Sharing...' : 'Share them'}</button>
       </div>
-      <p role="status">
-        {done && (
-          <>
-            {done.added} added{done.already > 0 && `, ${done.already} already in`}
-            {done.bad > 0 && `, ${done.bad} skipped`}.{' '}
-            {done.added > 0 && (
-              <a href="#pieces" style={{ color: 'var(--red)' }}>
-                See them
-              </a>
-            )}
-          </>
-        )}
-      </p>
-      {error && (
-        <p className="err" role="alert">
-          {error}
-        </p>
-      )}
-    </form>
-  );
-}
-
-function OnePiece({ book }: PageProps) {
-  const editor = useIsEditor();
-  const refresh = useRefreshLibrary();
-  const { busy, error, setError, run } = useAction();
-  const [added, setAdded] = useState({ n: 0, title: '' });
-  const form = useRef<HTMLFormElement>(null);
-  const [draft, setDraft] = useState<Piece | undefined>();
-  /** Counts up so the form starts again with the new details in it. */
-  const [drafts, setDrafts] = useState(0);
-  const fill = ({ guess }: Lookup, link: { yt: string; start: number }) => {
-    // Where it's going may have been typed already.
-    const typed = new FormData(form.current ?? undefined);
-    const lists = String(typed.get('lists') ?? '').split(',').map((n) => n.trim()).filter(Boolean); // prettier-ignore
-    const week = Number(typed.get('week')) || undefined;
-    const known = guess ?? { title: '', composer: '', year: '', era: '' as const };
-    setDraft({ id: '', shared: false, own: false, ...known, ...link, lists, week });
-    setDrafts((n) => n + 1);
-    setAdded((a) => ({ ...a, title: '' }));
-    setError('');
-  };
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setAdded((a) => ({ ...a, title: '' }));
-    const read = readFields(e.currentTarget, undefined, editor);
-    if ('problem' in read) return setError(read.problem);
-    const id = idOf(read.piece);
-    if (book.byId(id)) return setError('Already in.');
-    void run(async () => {
-      if (editor) {
-        await addPieces([{ id, piece: read.piece, lists: read.lists }]);
-        await refresh();
-      } else keepPiece(id, read.piece);
-      setDraft(undefined);
-      setAdded((a) => ({ n: a.n + 1, title: read.piece.title }));
-    });
-  };
-  return (
-    <section className="big">
-      <h2>One piece</h2>
-      {editor && <FromLink key={`link-${added.n}`} book={book} onFound={fill} />}
-      {/* A new key empties the form once a piece is in. */}
-      <form key={`${added.n}-${drafts}-${editor}`} ref={form} className="gap" onSubmit={submit}>
-        <PieceFields piece={draft} week={nextWeek(book)} editor={editor} error={error} />
-        <button className="main gap" disabled={busy}>
-          {busy ? 'Adding...' : 'Add'}
-        </button>
-        <p className="gap" role="status">
-          {added.title && `${added.title} added.`}
-        </p>
-      </form>
-    </section>
-  );
-}
-
-/** The model makes up composers the video doesn't name, so those need a closer look. */
-function warning({ video, guess, problem }: Lookup): string {
-  if (!guess) return problem;
-  const surname = plain(guess.composer).split(' ').pop();
-  if (surname && !plain(`${video.title} ${video.channel}`).split(' ').includes(surname)) {
-    return `The video doesn’t name the composer, so ${guess.composer} may be wrong. Check the rest too before adding.`;
-  }
-  return 'Check these before adding. The year, era and instruments are the likeliest to be wrong.';
-}
-
-/** Paste a link, and the form below is filled in with what the video probably is. */
-function FromLink({ book, onFound }: PageProps & { onFound: (found: Lookup, link: { yt: string; start: number }) => void }) {
-  const { busy, error, setError, run } = useAction();
-  const [found, setFound] = useState<Lookup | null>(null);
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setFound(null);
-    const link = parseYt(new FormData(e.currentTarget).get('link'));
-    if (!link) return setError('That doesn’t look like a YouTube link.');
-    const already = book.all.find((p) => p.yt === link.yt);
-    if (already) return setError(`Already in, as ${already.title} by ${already.composer}.`);
-    void run(async () => {
-      const result = await lookUp(link.yt);
-      setFound(result);
-      onFound(result, link);
-    });
-  };
-  return (
-    <form className="stack gap" onSubmit={submit}>
-      <label>
-        Start from a YouTube link
-        <input name="link" required autoComplete="off" placeholder="https://youtu.be/..." />
-      </label>
-      <button className="main" disabled={busy}>
-        {busy ? 'Looking...' : 'Fill in'}
-      </button>
-      <p role="status">
-        {found && (
-          <>
-            {warning(found)}{' '}
-            <span className="soft">
-              The video is “{found.video.title}”{found.video.channel && `, from ${found.video.channel}`}.
-            </span>
-          </>
-        )}
-      </p>
       {error && (
         <p className="err" role="alert">
           {error}

@@ -26,12 +26,24 @@ export function secs(value: unknown): number {
 
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+export interface Link {
+  yt: string;
+  start: number;
+}
+
 /** The video in a YouTube link, or in a bare id. */
-export function parseYt(s: unknown): { yt: string; start: number } | null {
+export function parseYt(s: unknown): Link | null {
   const t = String(s ?? '').trim();
   const m =
     /(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([\w-]{11})/.exec(t) ?? /^([\w-]{11})$/.exec(t);
   return m ? { yt: m[1]!, start: secs(/[?&](?:t|start)=([\dhms]+)/.exec(t)?.[1]) } : null;
+}
+
+/** Several links, with spaces or new lines between. Each video once. */
+export function parseLinks(text: string): { links: Link[]; bad: boolean } {
+  const found = text.split(/\s+/).filter(Boolean).map(parseYt);
+  const links = new Map(found.flatMap((l) => (l ? [[l.yt, l] as const] : [])));
+  return { links: [...links.values()], bad: found.includes(null) };
 }
 
 /** A year to sort by, from "1741", "pub. 1725" or "early 1700s". */

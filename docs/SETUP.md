@@ -79,7 +79,7 @@ Merge to `main`. The Pages workflow builds the app and publishes it at https://t
 
 **Changing the edit key.** Repeat steps 2 and 3. Everyone using the old key has to enter the new one.
 
-**The model.** Add > Start from a YouTube link asks YouTube for the video's title and channel, then a small model on Workers AI which piece it is. There's nothing to set up. It needs the edit key, because every lookup uses some of the account's free daily allowance of 10,000 neurons, shared with anything else on the account that uses Workers AI. One lookup takes about 5, so that's well over a thousand a day. On the free plan, once it's used up, lookups stop until 00:00 UTC and nothing is charged. On a paid plan, going over costs money.
+**The model.** Pasting a YouTube link in Add asks YouTube for the video's title and channel, then a small model on Workers AI which piece it is. There's nothing to set up. It needs the edit key, because every lookup uses some of the account's free daily allowance of 10,000 neurons, shared with anything else on the account that uses Workers AI. One lookup takes about 5, so that's well over a thousand a day. On the free plan, once it's used up, lookups stop until 00:00 UTC and nothing is charged. On a paid plan, going over costs money.
 
 Cloudflare retires models now and then, and lookups then stop finding anything. To change it, set `LOOKUP_MODEL` in `cloudflare.config.ts` to another text model and deploy. Some need a paid plan: [the pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/) lists them.
 

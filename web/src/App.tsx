@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
 import { Stage } from './components/Stage';
 import { useBook } from './hooks/useLibrary';
+import { useIsEditor } from './lib/editKey';
 import { reset, usePlayer, useStage } from './lib/player';
 import { useRoute, type Page } from './lib/router';
 import { AddPage } from './pages/AddPage';
@@ -27,6 +28,9 @@ export default function App() {
   const layout = usePlayer((s) => s.layout);
   const { book, error, retry } = useBook();
   const { page, param } = route;
+  // Only for someone who can add. Pieces has the way in for everyone else.
+  const editor = useIsEditor();
+  const tabs = TABS.filter(([id]) => id !== 'add' || editor);
 
   // Before the next page's own effects, which may start something playing.
   useLayoutEffect(() => {
@@ -43,7 +47,7 @@ export default function App() {
           Second Hearing
         </a>
         <nav>
-          {TABS.map(([id, label]) => (
+          {tabs.map(([id, label]) => (
             <a key={id} href={`#${id}`} className={tab === id ? 'on' : undefined}>
               {label}
             </a>

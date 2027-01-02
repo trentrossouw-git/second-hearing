@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { enrich, type Book } from '../lib/book';
 import { clock, parseYt, secs } from '../lib/text';
 import { ERAS, type Era, type LocalPiece, type Piece } from '../lib/types';
@@ -6,22 +7,24 @@ import { ERAS, type Era, type LocalPiece, type Piece } from '../lib/types';
 export const sharedLists = (p: Piece | undefined): string[] =>
   (p?.lists ?? []).filter((n) => n !== 'Plan' && n !== 'Wildcards');
 
-export const nextWeek = (book: Book): number => Math.max(0, ...book.planned.map((p) => p.week ?? 0)) + 1;
+const nextWeek = (book: Book): number => Math.max(0, ...book.planned.map((p) => p.week ?? 0)) + 1;
 
 interface PieceFieldsProps {
   piece?: Piece;
-  /** What to suggest for a piece that isn't on the plan. */
-  week: number;
+  book: Book;
   editor: boolean;
+  /** Lists to start with, for a piece that isn't on any yet. */
+  lists?: string[];
   error: string;
 }
 
-/** Everything about one piece. Read back with readFields. */
-export function PieceFields({ piece: p, week, editor, error }: PieceFieldsProps) {
-  const text = (label: string, name: string, value: string | number | undefined, more = {}) => (
+/** Everything about one piece, with what's rarely needed under More. Read back with readFields. */
+export function PieceFields({ piece: p, book, editor, lists, error }: PieceFieldsProps) {
+  const [more, setMore] = useState(false);
+  const text = (label: string, name: string, value: string | number | undefined, props = {}) => (
     <label>
       {label}
-      <input name={name} defaultValue={value || ''} {...more} />
+      <input name={name} defaultValue={value || ''} autoComplete="off" {...props} />
     </label>
   );
   return (
@@ -32,44 +35,95 @@ export function PieceFields({ piece: p, week, editor, error }: PieceFieldsProps)
         {text('Year', 'year', p?.year)}
         <label>
           Era
-          <select name="era" defaultValue={p ? p.era : ERAS[0]}>
-            {p && !p.era && <option value="">Not known</option>}
+          <select name="era" defaultValue={p?.era ?? ''}>
+            {!p?.era && <option value="">Not known</option>}
             {ERAS.map((e) => (
               <option key={e}>{e}</option>
             ))}
           </select>
         </label>
-        {editor ? (
-          text('Lists, with commas between', 'lists', sharedLists(p).join(', '))
-        ) : (
-          <label>
-            List
-            <select name="where" defaultValue={p?.unseen ? 'unseen' : 'plan'}>
-              <option value="plan">Plan</option>
-              <option value="unseen">Wildcards</option>
-            </select>
-          </label>
-        )}
-        {text(editor ? 'Week, if it’s on the plan' : 'Week', 'week', p?.week ?? (editor ? '' : week), {
-          type: 'number',
-          min: 1,
-          max: 53,
-        })}
-        {text('YouTube link', 'yt', p?.yt && `https://youtu.be/${p.yt}`)}
-        <div className="two" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        {editor &&
+          text('Tempo', 'bpm', p?.bpm, { type: 'number', min: 1, max: 400, step: 'any', placeholder: 'Beats a minute' })}
+      </div>
+      {editor && <ListPicker book={book} chosen={lists ?? sharedLists(p)} />}
+      {/* A browser can't point at a problem in something closed, so that opens it. */}
+      <details className="gap" open={more} onToggle={(e) => setMore(e.currentTarget.open)} onInvalid={() => setMore(true)}>
+        <summary>More</summary>
+        <div className="two">
+          {!editor && (
+            <label>
+              List
+              <select name="where" defaultValue={p?.unseen ? 'unseen' : 'plan'}>
+                <option value="plan">Plan</option>
+                <option value="unseen">Wildcards</option>
+              </select>
+            </label>
+          )}
+          {text('Week, if it’s on the plan', 'week', p?.week ?? (editor ? '' : nextWeek(book)), {
+            type: 'number',
+            min: 1,
+            max: 53,
+          })}
+          {text('YouTube link', 'yt', p?.yt && `https://youtu.be/${p.yt}`)}
           {text('Start', 'start', p?.start && clock(p.start), { placeholder: '0:00' })}
           {text('End', 'end', p?.end && clock(p.end))}
+          {text('Lead instrument', 'lead', p?.lead)}
+          {text('Other instruments', 'inst', p?.inst)}
+          {text('Wikipedia article', 'wiki', p?.wiki)}
+          {editor && text('Recording', 'recording', p?.recording)}
         </div>
-        {text('Lead instrument', 'lead', p?.lead)}
-        {text('Other instruments', 'inst', p?.inst)}
-        {text('Wikipedia article', 'wiki', p?.wiki)}
-        {editor && text('Recording', 'recording', p?.recording)}
-        {editor && text('Tempo, in beats a minute', 'bpm', p?.bpm, { type: 'number', min: 0, max: 400, step: 'any' })}
-      </div>
-      <p className="err gap" role="alert">
-        {error}
-      </p>
+      </details>
+      {error && (
+        <p className="err gap" role="alert">
+          {error}
+        </p>
+      )}
     </>
+  );
+}
+
+/** The shared lists as buttons, and a box for a new one. */
+function ListPicker({ book, chosen }: { book: Book; chosen: string[] }) {
+  const [on, setOn] = useState(chosen);
+  const [adding, setAdding] = useState(false);
+  const names = [...new Set([...book.all.flatMap(sharedLists), ...on])];
+  const toggle = (name: string) => setOn(on.includes(name) ? on.filter((n) => n !== name) : [...on, name]);
+  const create = (name: string) => {
+    const typed = name.trim();
+    const known = names.find((n) => n.toLowerCase() === typed.toLowerCase());
+    if (typed) setOn((old) => [...new Set([...old, known ?? typed])]);
+    setAdding(false);
+  };
+  return (
+    <div className="row gap" role="group" aria-label="Lists">
+      {names.map((name) => (
+        <button key={name} type="button" aria-pressed={on.includes(name)} onClick={() => toggle(name)}>
+          {name}
+        </button>
+      ))}
+      {adding ? (
+        <input
+          className="newlist"
+          aria-label="New list"
+          placeholder="Name"
+          maxLength={60}
+          autoComplete="off"
+          autoFocus
+          onBlur={(e) => create(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      ) : (
+        <button type="button" className="text" onClick={() => setAdding(true)}>
+          New list
+        </button>
+      )}
+      <input type="hidden" name="lists" value={on.join(',')} />
+    </div>
   );
 }
 
@@ -88,7 +142,7 @@ export function readFields(
     .map((n) => n.trim())
     .filter(Boolean);
   const week = Number(get('week')) || 0;
-  if (editor && !week && !lists.length) return { problem: 'Give it a week or a list.' };
+  if (editor && !week && !lists.length) return { problem: 'Pick a list, or give it a week under More.' };
   const planned = editor ? week > 0 : get('where') !== 'unseen';
   return {
     lists,

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { PieceFields, nextWeek, readFields, sharedLists } from '../components/PieceFields';
+import { EditPiece } from '../components/EditPiece';
+import { sharedLists } from '../components/PieceFields';
 import { useAction } from '../hooks/useAction';
 import { useRefreshLibrary, type PageProps } from '../hooks/useLibrary';
-import { deletePiece, savePiece } from '../lib/api';
+import { savePiece } from '../lib/api';
 import { met, ready } from '../lib/book';
-import { dropOwn, keepPiece, update, useBrowserState, useSaveFailed, without } from '../lib/browser';
+import { dropOwn, keepPiece, useBrowserState, useSaveFailed } from '../lib/browser';
 import { useIsEditor } from '../lib/editKey';
 import { useStage } from '../lib/player';
 import { listenHref, listHref } from '../lib/router';
@@ -27,6 +28,7 @@ export function PiecesPage({ book }: PageProps) {
   const [showAll, setShowAll] = useState(false);
   const state = useBrowserState();
   const saveFailed = useSaveFailed();
+  const editor = useIsEditor();
   const top = useRef(0);
 
   const edit = (id: string) => {
@@ -38,7 +40,7 @@ export function PiecesPage({ book }: PageProps) {
   }, [editing]);
 
   const chosen = editing ? book.byId(editing) : undefined;
-  if (chosen) return <Edit piece={chosen} week={nextWeek(book)} onDone={() => setEditing(null)} />;
+  if (chosen) return <EditPiece piece={chosen} book={book} onDone={() => setEditing(null)} />;
 
   const weeks = [...new Set(book.planned.map((p) => p.week ?? 0))].sort((a, b) => b - a);
   const lists = [...new Set(book.unseen.flatMap((p) => p.lists))];
@@ -50,8 +52,8 @@ export function PiecesPage({ book }: PageProps) {
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h1>Pieces</h1>
         <div className="row">
-          <a className="pill" href="#add">
-            Add
+          <a className={editor ? 'pill' : 'pill text'} href="#add">
+            {editor ? 'Add' : 'Unlock'}
           </a>
           <button onClick={() => download('second-hearing.csv', toCsv(book.all))}>Download as CSV</button>
         </div>
@@ -160,58 +162,5 @@ function AddLink({ piece: p, hidden }: { piece: Piece; hidden: boolean }) {
       </a>
       {error && <span className="err">{error}</span>}
     </form>
-  );
-}
-
-function Edit({ piece, week, onDone }: { piece: Piece; week: number; onDone: () => void }) {
-  const editor = useIsEditor();
-  const refresh = useRefreshLibrary();
-  const { busy, error, setError, run } = useAction();
-  const { id } = piece;
-
-  const save = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const read = readFields(e.currentTarget, piece, editor);
-    if ('problem' in read) return setError(read.problem);
-    void run(async () => {
-      if (editor) {
-        await savePiece(id, read.piece, read.lists);
-        dropOwn(id);
-        await refresh();
-      } else keepPiece(id, read.piece);
-      onDone();
-    });
-  };
-  const remove = () => {
-    const everyone = editor && piece.shared;
-    if (!window.confirm(everyone ? 'Delete this piece for everyone?' : 'Delete this piece?')) return;
-    void run(async () => {
-      if (everyone) {
-        await deletePiece(id);
-        dropOwn(id);
-        await refresh();
-      } else update((s) => ({ pieces: without(s.pieces, id), gone: { ...s.gone, [id]: Date.now() } }));
-      onDone();
-    });
-  };
-  return (
-    <>
-      <h1>Edit</h1>
-      {editor && <p className="soft">{piece.shared ? 'Changes are for everyone.' : 'Saving shares this piece with everyone.'}</p>}
-      <form className="gap" onSubmit={save}>
-        <PieceFields piece={piece} week={week} editor={editor} error={error} />
-        <div className="row gap">
-          <button className="main" disabled={busy}>
-            {busy ? 'Saving...' : 'Save'}
-          </button>
-          <button type="button" onClick={onDone}>
-            Cancel
-          </button>
-          <button type="button" className="text" disabled={busy} onClick={remove}>
-            Delete
-          </button>
-        </div>
-      </form>
-    </>
   );
 }

@@ -17,6 +17,8 @@ export interface BrowserState {
   names: string[];
   /** The bingo card: what each square asks for, and which are marked. */
   card: { c: number[]; on: number[] } | null;
+  /** The shared lists the last piece was added to. */
+  addTo?: string[];
 }
 
 const KEY = 'second-hearing';
