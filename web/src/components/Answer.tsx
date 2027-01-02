@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Book } from '../lib/book';
 import { markHeard } from '../lib/browser';
+import { lightFor } from '../lib/light';
+import { useLight } from '../lib/player';
 import { capital } from '../lib/text';
 import type { Piece } from '../lib/types';
 import { about, articleUrl, fullName, type About } from '../lib/wikipedia';
@@ -32,6 +34,8 @@ export function Answer({ piece: p, book, top, children }: { piece: Piece; book: 
   useEffect(() => {
     if (p.unseen) markHeard(p.id);
   }, [p.id, p.unseen]);
+
+  useLight(lightFor(p.era));
 
   const when = [capital(p.year), p.era].filter(Boolean).join(', ');
   const link = (text: string) => (

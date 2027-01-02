@@ -6,7 +6,7 @@ import type { PageProps } from '../hooks/useLibrary';
 import { useScrollTop } from '../hooks/useScrollTop';
 import { pool, ready } from '../lib/book';
 import { browserState } from '../lib/browser';
-import { pause, play, resume, stop, useStage } from '../lib/player';
+import { pause, play, resume, stop, useStage, useSwap } from '../lib/player';
 import type { Piece } from '../lib/types';
 
 /** One for each player, spread out so eight people can share a keyboard. */
@@ -41,7 +41,8 @@ export function BuzzerPage({ book }: PageProps) {
   );
 }
 
-function Play({ deck, players, book, onAgain }: Game & PageProps & { onAgain: () => void }) {
+function Play({ deck: start, players, book, onAgain }: Game & PageProps & { onAgain: () => void }) {
+  const [deck, setDeck] = useState(start);
   const [i, setI] = useState(0);
   const [scores, setScores] = useState(() => players.map(() => 0));
   /** Who buzzed, and who has already been wrong. */
@@ -57,6 +58,15 @@ function Play({ deck, players, book, onAgain }: Game & PageProps & { onAgain: ()
     else stop();
   }, [p]);
   useScrollTop(i, open);
+  useSwap(
+    p && !open && i + 1 < deck.length
+      ? () => {
+          setDeck(deck.filter((_, n) => n !== i));
+          setBuzzed(null);
+          setOut([]);
+        }
+      : null,
+  );
 
   const buzz = useCallback(
     (who: number) => {

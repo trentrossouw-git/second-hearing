@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import orchestraSvg from '../assets/orchestra.svg?raw';
 import type { Book } from '../lib/book';
 import { startCurtain } from '../lib/curtain';
@@ -17,6 +17,9 @@ export function Stage({ book }: { book: Book | null }) {
   const layout = usePlayer((s) => s.layout);
   const curtain = usePlayer((s) => s.curtain);
   const playing = usePlayer((s) => s.playing);
+  const light = usePlayer((s) => s.light);
+  const lastLight = useRef('');
+  if (light) lastLight.current = light; // stays while it fades out
   const open = curtain === 'open';
 
   useEffect(() => {
@@ -32,6 +35,7 @@ export function Stage({ book }: { book: Book | null }) {
 
   return (
     <section id="stage" ref={el} aria-label="Stage" className={curtain} hidden={layout === 'wide'}>
+      <div id="light" className={light && open ? 'on' : undefined} style={{ '--light': lastLight.current } as CSSProperties} />
       <div className="screen" dangerouslySetInnerHTML={SCREEN} />
       <div id="orch" dangerouslySetInnerHTML={ORCHESTRA} />
       <div className="drape l" />
@@ -62,10 +66,12 @@ function NoteNow({ book, open }: { book: Book | null; open: boolean }) {
 function Trouble() {
   const trouble = usePlayer((s) => s.trouble);
   const canPeek = usePlayer((s) => s.canPeek);
+  const swap = usePlayer((s) => s.swap);
   // No space between these when there's nothing to say: the box hides only when it's empty.
   const text: ReactNode = trouble && (
     <>
-      {trouble} {canPeek && <button onClick={peek}>Show video</button>}
+      {trouble} {canPeek && <button onClick={peek}>Show video</button>}{' '}
+      {swap && <button onClick={swap}>Play a different piece</button>}
     </>
   );
   return (

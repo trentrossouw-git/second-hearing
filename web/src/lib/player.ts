@@ -1,4 +1,4 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { Piece } from './types';
 
 /** '' is the split screen. Wide pages have no stage, and show is Timeline, where the stage is most of it. */
@@ -16,6 +16,10 @@ interface PlayerState {
   trouble: string;
   /** Offer to open the curtain, in case the video is waiting for a click. */
   canPeek: boolean;
+  /** Plays something else in place of a piece that won't play. Only in games, while there's something else. */
+  swap: (() => void) | null;
+  /** The stage light, once the answer is out. */
+  light: string | null;
   /** How far in it is, in seconds. */
   time: number;
 }
@@ -55,6 +59,8 @@ let state: PlayerState = {
   loaded: false,
   trouble: '',
   canPeek: false,
+  swap: null,
+  light: null,
   time: 0,
 };
 const listeners = new Set<() => void>();
@@ -76,6 +82,25 @@ export function usePlayer<T>(select: (s: PlayerState) => T): T {
 /** How the page wants the stage. */
 export function useStage(layout: Layout, curtain: Curtain): void {
   useLayoutEffect(() => set({ layout, curtain }), [layout, curtain]);
+}
+
+/** What to do if the piece won't play. Null when there's nothing to play instead. */
+export function useSwap(swap: (() => void) | null): void {
+  const latest = useRef(swap);
+  latest.current = swap;
+  const can = !!swap;
+  useLayoutEffect(() => {
+    set({ swap: can ? () => latest.current?.() : null });
+    return () => set({ swap: null });
+  }, [can]);
+}
+
+/** Lights the stage while the page that asked is showing. */
+export function useLight(colour: string): void {
+  useLayoutEffect(() => {
+    set({ light: colour });
+    return () => set({ light: null });
+  }, [colour]);
 }
 
 const PLAYING = 1;
@@ -173,7 +198,7 @@ const ERRORS: Record<number, string> = { 100: 'Video removed.', 153: 'Open the s
 function onError(e: { data: number }): void {
   if (!state.now) return;
   clearTimeout(stall);
-  set({ trouble: ERRORS[e.data] ?? 'Video blocked here. Swap it in Pieces.', canPeek: false });
+  set({ trouble: ERRORS[e.data] ?? 'Video blocked here.', canPeek: false });
 }
 
 setInterval(() => {
