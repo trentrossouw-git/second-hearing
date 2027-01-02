@@ -247,7 +247,6 @@ const near = (a, b) => { if (a === b) return true; if (Math.abs(a.length - b.len
 const okComposer = (g, p) => { const last = plain(p.composer).split(' ').filter(x => x.length > 2 && x !== 'des').pop() || plain(p.composer); return plain(g).split(' ').some(w => near(w, last)); };
 const okPiece = (g, p) => { const gw = plain(g).split(' ').filter(w => w && !['the', 'in', 'no', 'mvt', 'movement', 'of', 'a', 'op'].includes(w)), tw = plain(p.title).split(' '); const hit = gw.filter(w => tw.some(t => near(w, t))).length; const nums = gw.filter(w => /^\d+$/.test(w)); return gw.length > 0 && hit / gw.length >= .6 && nums.every(n => tw.includes(n)); };
 const okEra = (g, p) => g === p.era || !!Object.entries(BOTH).find(([c, l]) => plain(p.composer).split(' ').includes(c) && l.includes(g) && l.includes(p.era));
-const okLead = (g, p) => { const a = plain(g), f = s => s.replace(/s$/, ''); return !!a && plain(p.lead).split(' ').some(w => w.length > 3 && a.split(' ').some(x => near(f(x), f(w)))); };
 function older(l, n) {
   const w = p => { const h = S.log.filter(x => x.id === p.id), last = h.at(-1); return !last ? 4 : (last.ok ? 1 : 5) + Math.min(6, (Date.now() - last.at) / 6048e5) * .5; };
   return l.map(p => [Math.random() ** (1 / w(p)), p]).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]);
@@ -260,40 +259,39 @@ function vTest(w) {
 function vUnseen() {
   const l = ready(unseen());
   if (!l.length) { idle(); return html('<h1 class="huge" style="font-size:clamp(64px,7vw,104px)">Wildcard</h1><div class="stack"><p>Add pieces that aren’t on your plan. Names stay hidden until you hear them.</p><a class="pill main" href="#add">Add</a></div>'); }
-  idle(); setup('Wildcard', 'Pieces that aren’t on your plan. Up to 10 a round.', 'startwild', null, listNames().filter(n => l.some(p => p.lists.includes(n)) && n !== 'Plan'));
+  idle(); setup('Wildcard', 'The weekly test, with pieces from everyone’s lists.', 'startwild', null, listNames().filter(n => l.some(p => p.lists.includes(n)) && n !== 'Plan'));
 }
 const fresh = p => S.log.filter(x => x.id === p.id).length * 2 + (S.heard[p.id] ? 1 : 0); // least heard first
-function startWild() { const l = pool(p => p.unseen).sort((a, b) => fresh(a) - fresh(b)).slice(0, 10); if (!l.length) return none(); round('unseen', l); }
+function startWild() { const l = pool(p => p.unseen).sort((a, b) => fresh(a) - fresh(b)); if (!l.length) return none(); round('wildcard', l); }
 const none = () => { $('#setuperr').textContent = 'Pick a list.'; };
 function vList(n) {
   const l = shuffle(ready(all()).filter(p => p.lists.includes(n))).sort((a, b) => fresh(a) - fresh(b)).slice(0, 10); if (!l.length) { location.hash = 'pieces'; return; } round('test', l);
 }
 function round(mode, deck) { G = { mode, deck, i: 0, res: [] }; ask(); }
 function ask() {
-  const p = G.deck[G.i], un = G.mode === 'unseen', f = (n, t) => `<label>${t}<input name="${n}" autocomplete="off"></label>`; G.p = p; G.g = {}; split('shut');
-  html(`<form data-f="guess" id="guess" class="stack">${un ? '' : f('piece', 'Piece')}${f('composer', 'Composer')}${un ? f('lead', 'Instruments, main one first') + f('why', 'Two clues') : ''}${!p.era ? '' : `<div class="row" role="group" aria-label="Era">${ERAS.map(e => `<button type="button" data-a="era" data-e="${e}" aria-pressed="false">${e.replace(' on', '')}</button>`).join('')}</div>`}</form>
+  const p = G.deck[G.i], f = (n, t) => `<label>${t}<input name="${n}" autocomplete="off"></label>`; G.p = p; G.g = {}; split('shut');
+  html(`<form data-f="guess" id="guess" class="stack">${f('piece', 'Piece')}${f('composer', 'Composer')}${!p.era ? '' : `<div class="row" role="group" aria-label="Era">${ERAS.map(e => `<button type="button" data-a="era" data-e="${e}" aria-pressed="false">${e.replace(' on', '')}</button>`).join('')}</div>`}</form>
   <div class="stack" style="gap:34px"><p class="huge" style="font-weight:500">${G.i + 1}<span>/${G.deck.length}</span></p><div class="row"><button class="main" form="guess">Open</button><button class="text" style="padding:0 14px" data-a="quit">Stop</button></div></div>`);
   play(p, 'random'); if (innerWidth > 900) V.querySelector('input').focus({ preventScroll: true });
 }
 function marked() {
-  const p = G.p, g = G.g, un = G.mode === 'unseen';
-  G.m = { piece: un ? null : okPiece(g.piece, p), composer: okComposer(g.composer, p), era: p.era ? okEra(g.era, p) : null, lead: un ? okLead(g.lead, p) : null };
+  const p = G.p, g = G.g;
+  G.m = { piece: okPiece(g.piece, p), composer: okComposer(g.composer, p), era: p.era ? okEra(g.era, p) : null };
   const b = (k, t, v) => `<button data-a="mark" data-k="${k}" data-t="${t}" aria-pressed="${G.m[k]}" title="You said: ${esc(v || 'nothing')}">${t} ${G.m[k] ? '✓' : '✗'}</button>`;
   curtain('open');
-  html(answer(p, `<div class="stack"><div class="row marks">${un ? '' : b('piece', 'Piece', g.piece)}${b('composer', 'Composer', g.composer)}${p.era ? b('era', 'Era', g.era) : ''}${un ? b('lead', 'Lead', g.lead) : ''}</div><button class="main" data-a="next">${G.i + 1 < G.deck.length ? 'Next' : 'Finish'}</button></div>`)); scrollTo(0, 0);
+  html(answer(p, `<div class="stack"><div class="row marks">${b('piece', 'Piece', g.piece)}${b('composer', 'Composer', g.composer)}${p.era ? b('era', 'Era', g.era) : ''}</div><button class="main" data-a="next">${G.i + 1 < G.deck.length ? 'Next' : 'Finish'}</button></div>`)); scrollTo(0, 0);
 }
 function next() {
-  const { p, g, m } = G, ok = G.mode === 'unseen' ? m.composer : m.piece && m.composer;
+  const { p, g, m } = G, ok = m.piece && m.composer;
   G.res.push({ p, g, m, ok }); S.log.push({ at: Date.now(), id: p.id, mode: G.mode, ok: !!ok }); save(); scrollTo(0, 0);
   ++G.i < G.deck.length ? ask() : summary();
 }
 function summary() {
-  const r = G.res, un = G.mode === 'unseen', c = k => r.filter(x => x.m[k]).length, n = un ? c('era') : r.filter(x => x.ok).length;
+  const r = G.res, n = r.filter(x => x.ok).length;
   if (!r.length) { location.hash = 'home'; return; }
-  idle(); const cell = s => String(s ?? '').replace(/[\t\n"]/g, ' '), wk = Math.max(0, weekNow());
-  G.tsv = r.map(({ p, g, m }) => [wk, g.era, g.composer, g.lead, g.why, okEra(g.era, p) ? g.era : p.era, p.composer, p.title, m.lead ? 'TRUE' : 'FALSE'].map(cell).join('\t')).join('\n');
+  idle();
   html(`<div class="short">${r.map(({ p, ok }) => `<div class="piece"><span class="what" style="font-size:18px"><a href="#listen-${esc(p.id)}">${esc(p.title)}</a></span><span class="${ok ? 'soft' : 'err'}">${ok ? '✓' : '✗'}</span></div>`).join('')}</div>
-  <div class="stack" style="gap:30px"><p class="huge" style="font-weight:500">${n}<span>/${r.length}</span></p>${un ? `<p class="soft">Eras ${n}. Composers ${c('composer')}. Lead instruments ${c('lead')}.</p>` : ''}<div class="row">${un ? '<button data-a="tsv">Copy for sheet</button>' : ''}<a class="pill main" href="#home">Done</a></div></div>`);
+  <div class="stack" style="gap:30px"><p class="huge" style="font-weight:500">${n}<span>/${r.length}</span></p><div class="row"><a class="pill main" href="#home">Done</a></div></div>`);
 }
 
 /* ---------- games ---------- */
@@ -366,7 +364,6 @@ const acts = {
   showun: () => { showUn = !showUn; vPieces(); }, export: exportFile,
   era: b => { G.g.era = b.dataset.e; V.querySelectorAll('[data-a=era]').forEach(x => x.setAttribute('aria-pressed', x === b)); },
   mark: b => { const k = b.dataset.k, v = G.m[k] = !G.m[k]; b.setAttribute('aria-pressed', v); b.textContent = `${b.dataset.t} ${v ? '✓' : '✗'}`; }, next, quit: summary,
-  tsv: async b => { try { await navigator.clipboard.writeText(G.tsv); b.textContent = 'Copied'; } catch { b.parentNode.insertAdjacentHTML('beforebegin', `<pre>${esc(G.tsv)}</pre>`); } },
   slot: b => place(+b.dataset.i), tlnext: tlTurn, reload: () => route(),
   buzz: b => buzz(+b.dataset.i), wrong: () => { G.out.push(G.in); G.in = null; pads(); G.out.length < G.who.length ? yt?.playVideo?.() : acts.bzreveal(); },
   bzreveal: () => { const w = G.who[G.in]; curtain('open'); yt?.playVideo?.(); html(answer(G.p, `<div class="stack">${w ? `<p>${esc(w.n)} got</p><div class="row marks">${['Composer', 'Piece', 'Era'].map(k => `<button data-a="pt" aria-pressed="false">${k}</button>`).join('')}</div>` : ''}<div class="row"><button class="main" data-a="bznext">Next</button><button class="text" style="padding:0 14px" data-a="bzend">Finish</button></div></div>`)); scrollTo(0, 0); },
