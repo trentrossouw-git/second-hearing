@@ -3,9 +3,9 @@ import { markBroken, markPlays } from './browser';
 import type { Piece } from './types';
 
 /** '' is the split screen. Wide pages have no stage, and show is Timeline, where the stage is most of it. */
-export type Layout = '' | 'home' | 'wide' | 'show';
+export type Layout = '' | 'hero' | 'wide' | 'show';
 /** ajar when idle, shut while guessing, open for the answer, house for the orchestra. */
-export type Curtain = 'ajar' | 'shut' | 'open' | 'house';
+export type Curtain = 'ajar' | 'shut' | 'open' | 'house' | 'room';
 
 interface PlayerState {
   layout: Layout;

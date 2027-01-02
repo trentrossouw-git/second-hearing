@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { PageProps } from '../hooks/useLibrary';
 import { useStage } from '../lib/player';
 import { listenHref } from '../lib/router';
@@ -9,7 +9,13 @@ const surname = (c: string) =>
   plain(c).split(' ').length > 2 && !/ (des|ii)/i.test(c) ? (c.split(' ').pop() ?? c) : c;
 
 export function HomePage({ book }: PageProps) {
-  useStage('home', 'ajar');
+  // Drawn first, and then the curtain opens on it.
+  const [ready, setReady] = useState(false);
+  useStage('hero', ready ? 'room' : 'ajar');
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 350);
+    return () => clearTimeout(timer);
+  }, []);
   const pieces = [...book.planned].sort((a, b) => (a.week ?? 0) - (b.week ?? 0));
   const now = Math.max(1, weekNow());
   const weeks = [...new Set(pieces.map((p) => p.week ?? 0))];
@@ -21,31 +27,34 @@ export function HomePage({ book }: PageProps) {
   const style = { '--time': `${pieces.length * 3.5}s`, '--copies': copies } as CSSProperties;
   return (
     <>
-      <div className={loops ? 'reel loop' : 'reel'} style={style}>
-        <div>
-          {[...Array(copies).keys()].map((copy) => (
-            <ol key={copy} aria-hidden={copy > 0 || undefined}>
-              {pieces.map((p) => (
-                <li key={p.id}>
-                  <a href={p.yt ? listenHref(p.id) : '#pieces'} tabIndex={copy > 0 ? -1 : undefined}>
-                    {surname(p.composer)}, {p.title}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          ))}
-        </div>
-      </div>
-      <div className="stack" style={{ gap: 34 }}>
+      <div className="title">
         <h1 className="huge">
-          Week
+          Second
           <br />
-          {weekWord(week)}
+          Hearing
         </h1>
         <a className="pill main" href="#test">
           Start
         </a>
       </div>
+      <section className="this">
+        <h2>Week {weekWord(week)}</h2>
+        <div className={loops ? 'reel loop' : 'reel'} style={style}>
+          <div>
+            {[...Array(copies).keys()].map((copy) => (
+              <ol key={copy} aria-hidden={copy > 0 || undefined}>
+                {pieces.map((p) => (
+                  <li key={p.id}>
+                    <a href={p.yt ? listenHref(p.id) : '#pieces'} tabIndex={copy > 0 ? -1 : undefined}>
+                      {surname(p.composer)}, {p.title}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            ))}
+          </div>
+        </div>
+      </section>
     </>
   );
 }

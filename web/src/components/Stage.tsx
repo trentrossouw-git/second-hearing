@@ -4,6 +4,7 @@ import type { Book } from '../lib/book';
 import { startCurtain } from '../lib/curtain';
 import { fromStart, peek, samePart, skipAhead, toggle, usePlayer } from '../lib/player';
 import { currentOrchestra } from '../lib/stageOrchestra';
+import { Room } from './Room';
 
 // Filled in once and then left alone: YouTube swaps the first for its player,
 // and lib/orchestra.js draws in the second.
@@ -37,13 +38,14 @@ export function Stage({ book }: { book: Book | null }) {
     <section id="stage" ref={el} aria-label="Stage" className={curtain} hidden={layout === 'wide'}>
       <div id="light" className={light && open ? 'on' : undefined} style={{ '--light': lastLight.current } as CSSProperties} />
       <div className="screen" dangerouslySetInnerHTML={SCREEN} />
+      <Room />
       <div id="orch" dangerouslySetInnerHTML={ORCHESTRA} />
       <div className="drape l" />
       <div className="drape r" />
       <NoteNow book={book} open={open} />
       <div id="dock">
         <Trouble />
-        <div id="controls">{layout !== 'show' && <Controls open={open} />}</div>
+        <div id="controls">{layout !== 'show' && layout !== 'hero' && <Controls open={open} />}</div>
       </div>
     </section>
   );
