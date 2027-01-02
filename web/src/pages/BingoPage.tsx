@@ -2,13 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { Answer } from '../components/Answer';
 import { NoMusic } from '../components/NoMusic';
-import { Setup } from '../components/Setup';
+import { Setup, Title } from '../components/Setup';
 import type { PageProps } from '../hooks/useLibrary';
 import { useScrollTop } from '../hooks/useScrollTop';
+import { ASKS, answerTo, nextAsk } from '../lib/bingo';
 import { pool, ready } from '../lib/book';
 import { browserState } from '../lib/browser';
-import { play, useStage } from '../lib/player';
+import { play, useStage, useSwap } from '../lib/player';
 import type { Piece } from '../lib/types';
+
+/** The title is already the heading, so it isn't said twice. */
+const PIECE = ASKS.indexOf('Piece');
 
 export function BingoPage({ book }: PageProps) {
   const [deck, setDeck] = useState<Piece[] | null>(null);
@@ -25,11 +29,11 @@ export function BingoPage({ book }: PageProps) {
       name="Bingo"
       how={
         <>
-          Scan the QR code to create a bingo card.
+          Scan the QR code and choose an easy, medium or hard card.
           <br />
-          If you correctly identify a square, you get to mark it off.
+          Each piece asks one question. Get it right and mark off one square for it.
           <br />
-          You can only mark off one square per piece, and first to five in a row wins!
+          If it isn’t on your card, or those squares are full, sit that one out. First to five in a row wins.
         </>
       }
       lists={book.listNames}
@@ -60,25 +64,35 @@ function CardLink() {
   );
 }
 
-/** One piece after another for as long as they like, shuffled again when they run out. */
+interface Call {
+  n: number;
+  piece: Piece;
+  ask: number;
+  deck: Piece[];
+  bag: number[];
+}
+
+/** One piece and one question after another for as long as they like, shuffled again when the pieces run out. */
 function Calls({ start, book }: PageProps & { start: Piece[] }) {
-  const [deck, setDeck] = useState(start);
-  const [n, setN] = useState(1);
+  const call = (n: number, from: Piece[], questions: number[]): Call => {
+    const again = from.length ? from : pool(book, browserState());
+    const [piece, ...deck] = again.length ? again : start;
+    return { n, piece: piece!, deck, ...nextAsk(questions, piece!) };
+  };
+  const [{ n, piece: p, ask, deck, bag }, setCall] = useState(() => call(1, start, []));
   const [open, setOpen] = useState(false);
-  const p = deck[0]!;
   useStage('', open ? 'open' : 'shut');
   useEffect(() => void play(p, 'random'), [p, n]);
   useScrollTop(n, open);
+  useSwap(!open && start.length > 1 ? () => setCall(call(n, deck, [ask, ...bag])) : null);
   const next = () => {
-    const rest = deck.slice(1);
-    const again = rest.length ? rest : pool(book, browserState());
-    setDeck(again.length ? again : start);
-    setN(n + 1);
+    setCall(call(n + 1, deck, bag));
     setOpen(false);
   };
   if (open) {
+    const answer = ask === PIECE ? '' : answerTo(ask, p);
     return (
-      <Answer piece={p} book={book}>
+      <Answer piece={p} book={book} top={<p className="err">{answer ? `${ASKS[ask]}: ${answer}` : ASKS[ask]}</p>}>
         <button className="main" style={{ alignSelf: 'flex-start' }} onClick={next}>
           Next
         </button>
@@ -87,9 +101,9 @@ function Calls({ start, book }: PageProps & { start: Piece[] }) {
   }
   return (
     <>
-      <div />
+      <p className="soft">{n}</p>
       <div className="stack" style={{ gap: 30 }}>
-        <h1 className="huge">{n}</h1>
+        <Title>{ASKS[ask]}</Title>
         <button className="main" onClick={() => setOpen(true)}>
           Open
         </button>
