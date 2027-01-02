@@ -92,9 +92,6 @@ export function makeBook(library: Library, s: BrowserState, editor = false): Boo
 
 // ── Choosing what to play ───────────────────────────────────────────────────
 
-/** Wildcards stay hidden until they've been heard or tested. */
-export const met = (s: BrowserState, id: string): boolean => !!s.heard[id] || s.log.some((x) => x.id === id);
-
 /** Lowest for the pieces heard least. */
 export const fresh = (s: BrowserState, id: string): number =>
   s.log.filter((x) => x.id === id).length * 2 + (s.heard[id] ? 1 : 0);

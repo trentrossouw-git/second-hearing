@@ -60,7 +60,9 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--red);box-sh
 .marks button[aria-pressed=false]{color:var(--soft)}
 
 /* pages */
-.week{margin-top:54px}.week>.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-bottom:14px}.week .head .soft{flex:1}
+.week{margin-top:54px}.week>.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-bottom:14px}.week h2{flex:1}
+.fold{background:none;padding:0;border-radius:6px;gap:16px;letter-spacing:inherit;text-align:left}.fold:hover{background:none;color:var(--red)}.fold .soft{font-size:17px;font-weight:400;letter-spacing:0}
+.fold:before{content:'';width:9px;height:9px;flex:none;margin:0 3px;border:solid;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s}.fold[aria-expanded=true]:before{transform:translateY(-2px) rotate(45deg)}
 .piece{display:grid;grid-template-columns:minmax(0,1fr) 190px 110px 46px;gap:4px 20px;align-items:center;border-top:1px solid var(--line);padding:11px 0;min-height:66px}
 .piece .what{font-size:21px;line-height:1.25;letter-spacing:-.015em}.piece form{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 12px;padding-bottom:10px}.piece form input{flex:1 1 220px;width:auto;font-size:17px}
 .short .piece{grid-template-columns:minmax(0,1fr) auto}

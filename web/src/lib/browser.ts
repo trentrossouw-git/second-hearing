@@ -19,6 +19,8 @@ export interface BrowserState {
   card: { c: number[]; on: number[] } | null;
   /** The shared lists the last piece was added to. */
   addTo?: string[];
+  /** Weeks and lists opened or closed in Pieces, by name. */
+  open?: Record<string, boolean>;
 }
 
 const KEY = 'second-hearing';

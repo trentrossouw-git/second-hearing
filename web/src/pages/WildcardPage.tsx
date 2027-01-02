@@ -37,7 +37,7 @@ function NoWildcards() {
     <>
       <Title>Wildcard</Title>
       <div className="stack">
-        <p>Add pieces that aren’t on your plan. Names stay hidden until you hear them.</p>
+        <p>Add pieces that aren’t on your plan.</p>
         <a className="pill main" href="#add">
           Add
         </a>

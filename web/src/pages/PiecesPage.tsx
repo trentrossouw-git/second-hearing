@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { EditPiece } from '../components/EditPiece';
 import { sharedLists } from '../components/PieceFields';
 import { useAction } from '../hooks/useAction';
 import { useRefreshLibrary, type PageProps } from '../hooks/useLibrary';
 import { savePiece } from '../lib/api';
-import { met, ready } from '../lib/book';
-import { dropOwn, keepPiece, useBrowserState, useSaveFailed } from '../lib/browser';
+import { ready } from '../lib/book';
+import { dropOwn, keepPiece, update, useBrowserState, useSaveFailed } from '../lib/browser';
 import { useIsEditor } from '../lib/editKey';
 import { useStage } from '../lib/player';
 import { listenHref, listHref } from '../lib/router';
@@ -25,8 +25,6 @@ function download(name: string, text: string) {
 export function PiecesPage({ book }: PageProps) {
   useStage('wide', 'ajar');
   const [editing, setEditing] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
-  const state = useBrowserState();
   const saveFailed = useSaveFailed();
   const editor = useIsEditor();
   const top = useRef(0);
@@ -44,9 +42,6 @@ export function PiecesPage({ book }: PageProps) {
 
   const weeks = [...new Set(book.planned.map((p) => p.week ?? 0))].sort((a, b) => b - a);
   const lists = [...new Set(book.unseen.flatMap((p) => p.lists))];
-  const row = (p: Piece) => (
-    <Row key={p.id} piece={p} hidden={!!p.unseen && !met(state, p.id) && !showAll} onEdit={() => edit(p.id)} />
-  );
   return (
     <>
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -59,48 +54,66 @@ export function PiecesPage({ book }: PageProps) {
         </div>
       </div>
       {saveFailed && <p className="err gap">This browser isn’t saving changes.</p>}
-      {weeks.map((w) => {
-        const pieces = book.planned.filter((p) => (p.week ?? 0) === w);
-        return (
-          <section key={w} className="week">
-            <div className="head">
-              <h2>Week {w}</h2>
-              <span className="soft">{weekDates(w)}</span>
-              {ready(pieces).length > 0 && (
-                <a className="pill" href={`#test-${w}`}>
-                  Test
-                </a>
-              )}
-            </div>
-            {pieces.map(row)}
-          </section>
-        );
-      })}
+      {weeks.map((w) => (
+        <Fold
+          key={w}
+          name={`Week ${w}`}
+          detail={weekDates(w)}
+          test={`#test-${w}`}
+          pieces={book.planned.filter((p) => (p.week ?? 0) === w)}
+          startOpen
+          onEdit={edit}
+        />
+      ))}
       {lists.map((name) => {
         const pieces = book.unseen.filter((p) => p.lists.includes(name));
         return (
-          <section key={name} className="week">
-            <div className="head">
-              <h2>{name}</h2>
-              <span className="soft">{pieces.length}</span>
-              {pieces.some((p) => !met(state, p.id)) && (
-                <button onClick={() => setShowAll(!showAll)}>{showAll ? 'Hide' : 'Show'}</button>
-              )}
-              {ready(pieces).length > 0 && (
-                <a className="pill" href={listHref(name)}>
-                  Test
-                </a>
-              )}
-            </div>
-            {pieces.map(row)}
-          </section>
+          <Fold key={name} name={name} detail={pieces.length} test={listHref(name)} pieces={pieces} onEdit={edit} />
         );
       })}
     </>
   );
 }
 
-function Row({ piece: p, hidden, onEdit }: { piece: Piece; hidden: boolean; onEdit: () => void }) {
+interface FoldProps {
+  name: string;
+  detail: ReactNode;
+  /** Where its test is. */
+  test: string;
+  pieces: Piece[];
+  startOpen?: boolean;
+  onEdit: (id: string) => void;
+}
+
+/** A week or a list, opened and closed by its name. The browser remembers which. */
+function Fold({ name, detail, test, pieces, startOpen = false, onEdit }: FoldProps) {
+  const { open: kept } = useBrowserState();
+  const open = kept?.[name] ?? startOpen;
+  return (
+    <section className="week">
+      <div className="head">
+        <h2>
+          <button
+            className="fold"
+            aria-expanded={open}
+            onClick={() => update((s) => ({ open: { ...s.open, [name]: !open } }))}
+          >
+            {name}
+            <span className="soft">{detail}</span>
+          </button>
+        </h2>
+        {ready(pieces).length > 0 && (
+          <a className="pill" href={test}>
+            Test
+          </a>
+        )}
+      </div>
+      {open && pieces.map((p) => <Row key={p.id} piece={p} onEdit={() => onEdit(p.id)} />)}
+    </section>
+  );
+}
+
+function Row({ piece: p, onEdit }: { piece: Piece; onEdit: () => void }) {
   const editor = useIsEditor();
   const { log } = useBrowserState();
   const tries = log.filter((x) => x.id === p.id);
@@ -108,10 +121,10 @@ function Row({ piece: p, hidden, onEdit }: { piece: Piece; hidden: boolean; onEd
   return (
     <div className="piece">
       <span className="what">
-        {hidden ? <span className="soft">Hidden</span> : p.yt ? <a href={listenHref(p.id)}>{p.title}</a> : p.title}
+        {p.yt ? <a href={listenHref(p.id)}>{p.title}</a> : p.title}
       </span>
-      <span className="soft">{!hidden && p.composer}</span>
-      <span className="soft">{!hidden && (score || p.year)}</span>
+      <span className="soft">{p.composer}</span>
+      <span className="soft">{score || p.year}</span>
       {editor || p.own ? (
         <button className="text" onClick={onEdit}>
           Edit
@@ -119,13 +132,13 @@ function Row({ piece: p, hidden, onEdit }: { piece: Piece; hidden: boolean; onEd
       ) : (
         <span />
       )}
-      {!p.yt && <AddLink piece={p} hidden={hidden} />}
+      {!p.yt && <AddLink piece={p} />}
     </div>
   );
 }
 
 /** For a piece with no recording yet. */
-function AddLink({ piece: p, hidden }: { piece: Piece; hidden: boolean }) {
+function AddLink({ piece: p }: { piece: Piece }) {
   const editor = useIsEditor();
   const refresh = useRefreshLibrary();
   const { busy, error, run } = useAction();
@@ -152,7 +165,7 @@ function AddLink({ piece: p, hidden }: { piece: Piece; hidden: boolean }) {
     <form onSubmit={save}>
       <input
         ref={input}
-        aria-label={`YouTube link for ${hidden ? 'hidden piece' : p.title}`}
+        aria-label={`YouTube link for ${p.title}`}
         placeholder="YouTube link"
         onInput={(e) => e.currentTarget.setCustomValidity('')}
       />
