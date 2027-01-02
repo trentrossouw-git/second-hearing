@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
-const PAGES = ['home', 'pieces', 'games', 'add', 'test', 'wildcard', 'timeline', 'buzzer', 'bingo', 'odd', 'card'] as const;
+const PAGES = ['home', 'today', 'pieces', 'games', 'add', 'test', 'wildcard', 'timeline', 'buzzer', 'bingo', 'odd', 'card'] as const;
 /** Hash routing, so every view can be linked to on GitHub Pages without server rewrites. */
 export type Page = (typeof PAGES)[number] | 'listen' | 'list';
 
@@ -38,7 +39,8 @@ function arrive(): Route {
 export function useRoute(): Route {
   const [route, setRoute] = useState(arrive);
   useEffect(() => {
-    const onChange = () => setRoute(arrive());
+    // At once, so that a page sliding in is already the new one.
+    const onChange = () => flushSync(() => setRoute(arrive()));
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);

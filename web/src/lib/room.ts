@@ -57,7 +57,7 @@ function drawWalls(c: Ctx) {
 }
 
 /** Everything that stands in the room, a moment at a time. */
-function drawRoom(c: Ctx, t: number) {
+function drawRoom(c: Ctx, t: number, blow: number) {
   const flat = (p: Path2D, tone: number, sun: number, set = PLASTER) => { c.fillStyle = paint(tone, sun, set); c.fill(p); };
   /** Sunlit at one side and turning away from it towards the other. */
   const lit = (p: Path2D, tone: number, [x, y]: Pt, [u, v]: Pt, set = PLASTER, from = 1, to = 0) => { const g = c.createLinearGradient(x, y, u, v); g.addColorStop(0, paint(tone, from, set)); g.addColorStop(1, paint(tone, to, set)); c.fillStyle = g; c.fill(p); };
@@ -91,6 +91,8 @@ function drawRoom(c: Ctx, t: number) {
   line(curve([[818, 592], [806, 566], [804, 536], [814, 512], [832, 502]], false), 11, 0.72, 0.9, BRASS);
   line(curve([[815, 592], [803, 566], [801, 536], [811, 510]], false), 3, 1, 1, BRASS);
   line(curve([[824, 574 + wob], [846, 576 + wob], [866, 582 + wob]], false), 4.5, 0.8, 0.9, BRASS); flat(oval(868, 580 + wob, 6.5, 5.5), 0.6, 0.7, BRASS);
+  // Notes coming out make it jump.
+  c.save(); c.translate(822, 503); c.rotate(-0.05 * blow * sin(t * 31)); c.scale(1 + 0.07 * blow * (1 + sin(t * 44)), 1 + 0.07 * blow * (1 + sin(t * 44))); c.translate(-822, -503);
   const horn = new Path2D(); horn.moveTo(820, 492); horn.bezierCurveTo(868, 482, 900, 442, 926, 352); horn.bezierCurveTo(980, 380, 1000, 470, 975, 545); horn.bezierCurveTo(930, 512, 880, 508, 822, 514); horn.closePath();
   lit(horn, 0.84, [850, 430], [905, 560], BRASS);
   // petals round the rim, then the dark inside
@@ -103,6 +105,7 @@ function drawRoom(c: Ctx, t: number) {
   const inner = (k: number, dx: number) => curve(rim.map(([x, y]) => [C[0] + (x - C[0]) * k + dx, C[1] + (y - C[1]) * k] as const));
   lit(inner(0.9, 0), 0.72, [905, 400], [985, 440], VELVET, 0, 1); lit(inner(0.56, -10), 0.42, [915, 430], [960, 450], VELVET, 0, 0.7); flat(inner(0.2, -21), 0.1, 0, VELVET);
   for (let i = 0; i < 32; i += 4) { const [x, y] = rim[i + 2]!, p = new Path2D(); p.moveTo(C[0] - 21 + (x - C[0]) * 0.2, C[1] + (y - C[1]) * 0.2); p.lineTo(C[0] + (x - C[0]) * 0.89, C[1] + (y - C[1]) * 0.89); line(p, 1.4, 0.24, 0.3, VELVET); }
+  c.restore();
 
   // ---- the armchair: far side and back
   const red = 0.56;
@@ -174,8 +177,8 @@ void main(){
   vec4 w=texture2D(walls,q),o=texture2D(room,q);float cover=o.a;if(cover>.004)o.rgb/=cover;
   // plaster and boards: the room's own light goes as it leaves the window, then the sun on top
   float d=p.x+.42*(p.y-300.)+40.*sin(p.y*.006),sun=window(p),shade=texture2D(shadows,q).a;
-  float base=mix(.5,0.,smoothstep(820.,1560.,d))*(1.-.16*smoothstep(560.,0.,p.x));base*=1.-.95*shade;
-  float l=max(base,sun*(1.-shade)*(1.-.55*smoothstep(1000.,1420.,d)));
+  float base=mix(.5,0.,smoothstep(1230.,1790.,d))*(1.-.16*smoothstep(560.,0.,p.x));base*=1.-.95*shade;
+  float l=max(base,sun*(1.-shade)*(1.-.5*smoothstep(1330.,1640.,d)));
   // The grain: sun and shade break into each other instead of blending.
   vec2 cell=floor(px/grain);float n=.62*hash(cell)+.38*hash(floor(px/grain/1.9)+77.);n=mix(.12,.88,smoothstep(.10,.90,n));
   float tone;vec3 a,b;
@@ -188,7 +191,16 @@ void main(){
   vec2 v=q-.5;col*=1.-.35*dot(v,v);col+=(hash(px+3.)-.5)*.035;
   gl_FragColor=vec4(col,1.);}`;
 
-export interface Room { run(on: boolean): void; stop(): void }
+/** How the picture fits a space: its scale, and where its corner goes. */
+export function frame(w: number, h: number): { k: number; x: number; y: number } {
+  const k = max(w / WIDE, h / HIGH);
+  return { k, x: max(w - WIDE * k, min(0, w / 2 - FOCUS * k)), y: h - HIGH * k };
+}
+/** Where things are in the picture. */
+export const HORN = { x: 955, y: 452, high: 200 };
+export const GRAMOPHONE = { left: 776, top: 340, right: 1012, bottom: 812 };
+
+export interface Room { run(on: boolean): void; blow(): void }
 
 /** Draws the room in a canvas. Null where there's no WebGL. */
 export function startRoom(cv: HTMLCanvasElement): Room | null {
@@ -215,7 +227,7 @@ export function startRoom(cv: HTMLCanvasElement): Room | null {
     if (!w || !h) return false;
     if (w === W && h === H) return true;
     W = w; H = h; cv.width = W; cv.height = H; gl!.viewport(0, 0, W, H);
-    k = max(W / WIDE, H / HIGH); x = max(W - WIDE * k, min(0, W / 2 - FOCUS * k)); y = H - HIGH * k;
+    ({ k, x, y } = frame(W, H));
     for (const { c } of [walls, room]) { c.canvas.width = W; c.canvas.height = H; }
     cast.c.canvas.width = round(W / 3); cast.c.canvas.height = round(H / 3);
     walls.c.setTransform(k, 0, 0, k, x, y); drawWalls(walls.c); walls.send();
@@ -235,14 +247,14 @@ export function startRoom(cv: HTMLCanvasElement): Room | null {
   }
   function draw(time: number) {
     if (!fit()) return;
-    const c = room.c; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.setTransform(k, 0, 0, k, x, y); drawRoom(c, time); castShadows(); room.send(); cast.send();
+    const c = room.c; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.setTransform(k, 0, 0, k, x, y); drawRoom(c, time, calm.matches ? 0 : max(0, min(1, (blowing - time) / 0.5))); castShadows(); room.send(); cast.send();
     gl!.uniform1f(u.t, time); gl!.drawArrays(gl!.TRIANGLES, 0, 3);
   }
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let id = 0, last = 0, time = 3;
+  let id = 0, last = 0, time = 3, blowing = 0;
   const tick = (now: number) => { id = requestAnimationFrame(tick); const dt = now - last; if (dt < 40) return; last = now; if (cv.getBoundingClientRect().bottom < 0) return; if (!calm.matches) time += min(dt, 100) / 1000; else if (W === round(cv.clientWidth * min(devicePixelRatio || 1, 1.5))) return; draw(time); };
   return {
     run(on) { cancelAnimationFrame(id); id = 0; if (on) { W = 0; draw(time); id = requestAnimationFrame(tick); } },
-    stop() { cancelAnimationFrame(id); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    blow() { blowing = time + 1.6; },
   };
 }

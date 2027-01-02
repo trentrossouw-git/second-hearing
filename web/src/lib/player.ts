@@ -15,6 +15,8 @@ interface PlayerState {
   /** YouTube's player has loaded. */
   loaded: boolean;
   trouble: string;
+  /** Only a few seconds at a time, so there are no controls. */
+  clip: boolean;
   /** Offer to open the curtain, in case the video is waiting for a click. */
   canPeek: boolean;
   /** Plays something else in place of a piece that won't play. Only in games, while there's something else. */
@@ -59,6 +61,7 @@ let state: PlayerState = {
   playing: false,
   loaded: false,
   trouble: '',
+  clip: false,
   canPeek: false,
   swap: null,
   light: null,
@@ -107,8 +110,10 @@ export function useLight(colour: string): void {
 const PLAYING = 1;
 let yt: YtPlayer | null = null;
 let loading: Promise<void> | null = null;
-/** Jump somewhere random once the length is known. Muted until then. */
-let jump = false;
+/** Jump this far through, from 0 to 1, once the length is known. Muted until then. */
+let jump: number | null = null;
+/** How much of a clip is left, and when it last started sounding. */
+let clip: { left: number; since: number; timer?: ReturnType<typeof setTimeout> } | null = null;
 /** Where it last started, for "Same part". */
 let spot = 0;
 let stall: ReturnType<typeof setTimeout> | undefined;
@@ -140,22 +145,64 @@ const loadYt = () =>
 
 /** Starts a piece at its beginning, at a given second, or somewhere random. */
 export async function play(p: Piece, at?: number | 'random'): Promise<void> {
+  endClip();
+  await load(p, at);
+}
+
+async function load(p: Piece, at?: number | 'random', through = Math.random()): Promise<void> {
   clearTimeout(stall);
   set({ now: p, trouble: '', canPeek: false });
-  jump = at === 'random';
+  jump = at === 'random' ? through : null;
   spot = typeof at === 'number' ? at : (p.start ?? 0);
   await loadYt();
   if (state.now !== p || !yt) return;
-  if (jump) yt.mute();
+  if (jump !== null) yt.mute();
   else yt.unMute();
   yt.loadVideoById({ videoId: p.yt, startSeconds: spot });
   clearTimeout(stall);
   stall = setTimeout(() => set({ trouble: 'Not playing?', canPeek: true }), 8000);
 }
 
+/** Plays this many seconds from a spot partway through, which stays the same each time. */
+export async function playClip(p: Piece, through: number, seconds: number): Promise<void> {
+  endClip();
+  clip = { left: seconds * 1000, since: 0 };
+  set({ clip: true });
+  if (state.now !== p || !yt || jump !== null || state.trouble) return load(p, 'random', through);
+  const already = state.playing;
+  yt.seekTo(spot, true);
+  yt.playVideo();
+  // Nothing tells us it's started if it never stopped.
+  if (already) runClip();
+}
+function runClip(): void {
+  if (!clip || clip.since) return;
+  clip.since = performance.now();
+  clip.timer = setTimeout(() => {
+    clip = null;
+    yt?.pauseVideo();
+  }, clip.left);
+}
+/** Waiting for more of the video doesn't count towards the clip. */
+function holdClip(): void {
+  if (!clip?.since) return;
+  clearTimeout(clip.timer);
+  clip.left -= performance.now() - clip.since;
+  clip.since = 0;
+}
+function endClip(): void {
+  clearTimeout(clip?.timer);
+  clip = null;
+  if (state.clip) set({ clip: false });
+}
+
+/** Fetches YouTube's player ahead of time. */
+export const warmUp = () => void loadYt();
+
 export function stop(): void {
+  endClip();
   clearTimeout(stall);
-  jump = false;
+  jump = null;
   set({ now: null, playing: false, trouble: '', canPeek: false });
   yt?.stopVideo();
 }
@@ -180,20 +227,24 @@ export const seek = (t: number) => {
 export const currentTime = () => Math.floor(yt?.getCurrentTime() || 0);
 
 function onStateChange(e: { data: number }): void {
-  if (e.data !== PLAYING) return set({ playing: false });
+  if (e.data !== PLAYING) {
+    holdClip();
+    return set({ playing: false });
+  }
   clearTimeout(stall);
   const { now, layout, curtain } = state;
   if (now) markPlays(now.id);
   // A peek at a stuck video during Timeline is over once it plays.
   set({ playing: true, trouble: '', canPeek: false, curtain: layout === 'show' && curtain === 'open' ? 'house' : curtain });
-  if (jump && now && yt) {
+  if (jump !== null && now && yt) {
     const start = now.start ?? 0;
     const end = now.end || yt.getDuration() || 0;
-    spot = Math.floor(start + Math.random() * Math.max(0, end - start - 40));
-    jump = false;
+    spot = Math.floor(start + jump * Math.max(0, end - start - 40));
+    jump = null;
     yt.seekTo(spot, true);
     yt.unMute();
   }
+  runClip();
 }
 
 /** The site's fault, not the video's. */
@@ -208,7 +259,7 @@ function onError(e: { data: number }): void {
 }
 
 setInterval(() => {
-  if (!state.now || !state.playing || jump || !yt) return;
+  if (!state.now || !state.playing || jump !== null || !yt) return;
   const time = yt.getCurrentTime();
   set({ time });
   if (state.now.end && time >= state.now.end) yt.pauseVideo();

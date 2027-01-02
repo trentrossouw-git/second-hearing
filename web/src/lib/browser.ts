@@ -21,6 +21,8 @@ export interface BrowserState {
   addTo?: string[];
   /** Videos that wouldn't play here, by piece. A new link for the piece clears it. */
   broken?: Record<string, string>;
+  /** Today's Piece of the day: each try is a piece's id, or '' for a skip. */
+  daily?: { day: string; instead: string[]; tries: string[] };
   /** What was last chosen before each game. */
   picks?: Record<string, number>;
   /** Weeks and lists opened or closed in Pieces, by name. */

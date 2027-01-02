@@ -90,7 +90,8 @@ export function PlayButton() {
 
 function Controls({ open }: { open: boolean }) {
   const now = usePlayer((s) => s.now);
-  if (!now) return null;
+  const clip = usePlayer((s) => s.clip);
+  if (!now || clip) return null;
   return (
     <>
       <PlayButton />

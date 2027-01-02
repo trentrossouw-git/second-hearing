@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
+import { Begin } from '../components/Begin';
 import type { PageProps } from '../hooks/useLibrary';
 import { useStage } from '../lib/player';
 import { listenHref } from '../lib/router';
@@ -27,16 +28,7 @@ export function HomePage({ book }: PageProps) {
   const style = { '--time': `${pieces.length * 3.5}s`, '--copies': copies } as CSSProperties;
   return (
     <>
-      <div className="title">
-        <h1 className="huge">
-          Second
-          <br />
-          Hearing
-        </h1>
-        <a className="pill main" href="#test">
-          Start
-        </a>
-      </div>
+      <Begin />
       <section className="this">
         <h2>Week {weekWord(week)}</h2>
         <div className={loops ? 'reel loop' : 'reel'} style={style}>

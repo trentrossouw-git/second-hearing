@@ -15,6 +15,7 @@ import { OddPage } from './pages/OddPage';
 import { PiecesPage } from './pages/PiecesPage';
 import { ListTestPage, TestPage } from './pages/TestPage';
 import { TimelinePage } from './pages/TimelinePage';
+import { TodayPage } from './pages/TodayPage';
 import { WildcardPage } from './pages/WildcardPage';
 
 const TABS = [
@@ -62,6 +63,7 @@ export default function App() {
           {book && (
             <>
               {page === 'home' && <HomePage book={book} />}
+              {page === 'today' && <TodayPage book={book} />}
               {page === 'pieces' && <PiecesPage book={book} />}
               {page === 'listen' && <ListenPage key={key} id={param} book={book} />}
               {page === 'add' && <AddPage book={book} />}

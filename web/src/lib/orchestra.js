@@ -190,7 +190,7 @@ function build(stage) {
   }
   function frame(now) {
     if (!O.on) return;
-    const dt = min(.05, (now - last) / 1000 || 0), ex = k => 1 - Math.exp(-dt * k); last = now; const bt = (now - bowAt) / 1000, on = O.playing && !(bowAt && bt < 5), dip = (a, b) => ease(max(0, min(1, (bt - a) / .7))) - ease(max(0, min(1, (bt - b) / .8))); bow = bowAt && bt < 6 ? dip(.5, 1.7) + (calm ? 0 : dip(2.7, 3.9)) : 0;
+    const dt = max(0, min(.05, (now - last) / 1000 || 0)), ex = k => 1 - Math.exp(-dt * k); last = now; const bt = (now - bowAt) / 1000, on = O.playing && !(bowAt && bt < 5), dip = (a, b) => ease(max(0, min(1, (bt - a) / .7))) - ease(max(0, min(1, (bt - b) / .8))); bow = bowAt && bt < 6 ? dip(.5, 1.7) + (calm ? 0 : dip(2.7, 3.9)) : 0;
     e += ((on ? 1 : 0) - e) * ex(4); if (e > .995) e = 1;
     pace = mix(pace, O.bpm, ex(3)); if (!calm) beat += dt * pace / 60 * (on ? 1 : e); O.beat = beat;
     const n0 = O.line.length, lo = spot(0), hi = spot(n0); if (drag) { px2 = px + cam - pad + off; }

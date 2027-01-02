@@ -3,6 +3,10 @@ import still from '../assets/img/room.webp';
 import { usePlayer } from '../lib/player';
 import { startRoom, type Room as Scene } from '../lib/room';
 
+let current: Scene | null = null;
+/** Makes the gramophone jump, as the notes come out. */
+export const blow = () => current?.blow();
+
 /** The room behind the curtain on the home page. Without WebGL it's a still picture. */
 export function Room() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -11,7 +15,7 @@ export function Room() {
   useEffect(() => {
     if (!showing || !canvas.current) return;
     scene.current ??= startRoom(canvas.current);
-    const now = scene.current;
+    const now = (current = scene.current);
     if (!now) canvas.current.style.display = 'none';
     now?.run(true);
     return () => now?.run(false);

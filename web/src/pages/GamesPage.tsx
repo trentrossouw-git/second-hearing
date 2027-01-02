@@ -6,6 +6,8 @@ export function GamesPage() {
     <>
       <div />
       <div className="games">
+        <a href="#today">Piece of the day</a>
+        <a href="#test">Weekly test</a>
         <a href="#timeline">Timeline</a>
         <a href="#buzzer">Buzzer</a>
         <a href="#bingo">Bingo</a>
