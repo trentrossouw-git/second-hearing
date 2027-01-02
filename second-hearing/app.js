@@ -17,8 +17,8 @@ try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 let saveFailed = false;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch { saveFailed = true; } };
 
-// a connected sheet, otherwise the copy in lists.js that everyone gets
-const theLists = () => S.sheet && S.lists.length ? S.lists : typeof LISTS === 'undefined' ? [] : LISTS;
+// the sheet's lists, or the backup copy in lists.js until the sheet has been read
+const theLists = () => S.lists.length ? S.lists : typeof LISTS === 'undefined' ? [] : LISTS;
 // pieces.js and this browser's edits, newest wins
 function all() {
   const m = {};
@@ -178,7 +178,7 @@ function pieceRow(p) {
 }
 function vPieces() {
   wide(); const pl = planned(), un = unseen(), ws = [...new Set(pl.map(p => p.week))].sort((a, b) => b - a);
-  html(`<div class="row" style="justify-content:space-between"><h1>Pieces</h1><div class="row"><a class="pill" href="#add">Add</a><button data-a="export">Download pieces.js</button>${S.sheet ? '<button data-a="refresh">Update from sheet</button><button data-a="exportlists">Download lists.js</button>' : ''}</div></div>${saveFailed ? '<p class="err gap">This browser isn’t saving changes.</p>' : ''}
+  html(`<div class="row" style="justify-content:space-between"><h1>Pieces</h1><div class="row"><a class="pill" href="#add">Add</a><button data-a="export">Download pieces.js</button>${S.sheet ? '<button data-a="refresh">Update from sheet</button>' : ''}</div></div>${saveFailed ? '<p class="err gap">This browser isn’t saving changes.</p>' : ''}
   ${ws.map(w => `<section class="week"><div class="head"><h2>Week ${w}</h2><span class="soft">${weekDates(w)}</span>${ready(pl).some(p => p.week === w) ? `<a class="pill" href="#test-${w}">Test</a>` : ''}</div>${pl.filter(p => p.week === w).map(pieceRow).join('')}</section>`).join('')}
   ${[...new Set(un.flatMap(p => p.lists))].map(n => { const l = un.filter(p => p.lists.includes(n)); return `<section class="week"><div class="head"><h2>${esc(n)}</h2><span class="soft">${l.length}</span>${l.some(p => !met(p)) ? `<button data-a="showun">${showUn ? 'Hide' : 'Show'}</button>` : ''}${ready(l).length ? `<a class="pill" href="#list-${esc(encodeURIComponent(n))}">Test</a>` : ''}</div>${l.map(pieceRow).join('')}</section>`; }).join('')}`);
 }
@@ -202,7 +202,7 @@ function fromForm(f, old = {}) {
 /* ---------- adding ---------- */
 const nextWeek = () => Math.max(0, ...planned().map(p => p.week || 0)) + 1;
 function vAdd() {
-  wide(); html(`<h1>Add</h1><div class="two gap" style="gap:44px 60px"><form data-f="sheet" class="stack"><h2>Google Sheet</h2><p class="soft">Every tab is a list. Share the sheet so anyone with the link can view.</p><label>Link<input id="sheet" required value="${esc(S.sheet)}"></label><div class="row"><button class="main">${S.sheet ? 'Update' : 'Connect'}</button><button type="button" data-a="heads">Copy column names</button>${S.sheet ? '<button type="button" class="text" style="padding:0 14px" data-a="unlink">Disconnect</button>' : ''}</div><p id="sheetout" role="status">${S.lists.length ? sheetSays() : ''}</p></form>
+  wide(); html(`<h1>Add</h1><div class="two gap" style="gap:44px 60px"><form data-f="sheet" class="stack"><h2>Google Sheet</h2><p class="soft">Every tab is a list. Share the sheet so anyone with the link can view.</p><label>Link<input id="sheet" required value="${esc(S.sheet)}"></label><div class="row"><button class="main">${S.sheet ? 'Update' : 'Connect'}</button><button type="button" data-a="heads">Copy column names</button>${S.sheet ? '<button type="button" class="text" style="padding:0 14px" data-a="unlink">Disconnect</button>' : ''}</div><p id="sheetout" role="status">${S.sheet && S.lists.length ? sheetSays() : ''}</p></form>
   <form data-f="paste" class="stack"><h2>Paste rows</h2><p class="soft">From the Pieces tab, Week to Era.</p><label>Rows<textarea id="rows" rows="5" required></textarea></label><label>List<select id="pastewhere"><option value="plan">Plan</option><option value="unseen">Wildcards</option></select></label><button class="main">Add</button><p id="pasteout" role="status"></p></form></div>
   <section class="big"><h2>One piece</h2><form data-f="one" class="gap">${fields()}<button class="main gap">Add</button></form></section>`);
 }
@@ -241,11 +241,6 @@ function exportFile() {
   give('pieces.js', `// Your pieces and notes. The site's "Download pieces.js" button writes this file for you.\nconst PIECES = [\n${ps}\n];\nconst NOTES = [\n${ns}\n];\n`);
 }
 function give(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
-async function exportLists(b) { // a copy of the sheet's lists, without the sheet's link
-  const t = b.textContent; b.textContent = 'Reading...';
-  try { await syncSheet(); if (!S.lists.length) throw 0; } catch { b.textContent = 'Couldn’t read the sheet'; return; }
-  give('lists.js', `// A copy of the lists in the sheet. "Download lists.js" on the Pieces page writes this file.\nconst LISTS = [\n${S.lists.map(l => `{"tab": ${JSON.stringify(l.tab)}, "missing": ${l.missing}, "pieces": [\n${l.pieces.map(p => JSON.stringify(p)).join(',\n')}\n]}`).join(',\n')}\n];\n`); b.textContent = t;
-}
 
 /* ---------- test ---------- */
 const near = (a, b) => { if (a === b) return true; if (Math.abs(a.length - b.length) > 2 || a.length < 4) return false; let p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = q; } return p[b.length] <= (a.length > 6 ? 2 : 1); };
@@ -366,9 +361,9 @@ const acts = {
   edit: b => vEdit(b.dataset.id), topieces: vPieces, del: b => { if (confirm('Delete this piece?')) { S.gone[b.dataset.id] = Date.now(); delete S.pieces[b.dataset.id]; save(); vPieces(); } },
   list: b => { const n = b.dataset.n; S.off[n] ? delete S.off[n] : S.off[n] = 1; save(); b.setAttribute('aria-pressed', !S.off[n]); $('#setuperr').textContent = ''; },
   heads: async b => { try { await navigator.clipboard.writeText('Piece\tComposer\tYear\tEra\tYouTube'); b.textContent = 'Copied'; } catch { b.textContent = 'Piece, Composer, Year, Era, YouTube'; } },
-  unlink: () => { S.sheet = ''; S.lists = []; save(); vAdd(); },
+  unlink: () => { S.sheet = ''; S.lists = []; save(); vAdd(); syncSheet().catch(() => {}); },
   refresh: async b => { b.textContent = 'Updating...'; try { await syncSheet(); vPieces(); } catch { b.textContent = 'Couldn’t read the sheet'; } },
-  showun: () => { showUn = !showUn; vPieces(); }, export: exportFile, exportlists: exportLists,
+  showun: () => { showUn = !showUn; vPieces(); }, export: exportFile,
   era: b => { G.g.era = b.dataset.e; V.querySelectorAll('[data-a=era]').forEach(x => x.setAttribute('aria-pressed', x === b)); },
   mark: b => { const k = b.dataset.k, v = G.m[k] = !G.m[k]; b.setAttribute('aria-pressed', v); b.textContent = `${b.dataset.t} ${v ? '✓' : '✗'}`; }, next, quit: summary,
   tsv: async b => { try { await navigator.clipboard.writeText(G.tsv); b.textContent = 'Copied'; } catch { b.parentNode.insertAdjacentHTML('beforebegin', `<pre>${esc(G.tsv)}</pre>`); } },
@@ -401,4 +396,4 @@ function route() {
 }
 addEventListener('hashchange', route); route();
 // quietly pick up sheet changes, without disturbing a round or a form
-if (S.sheet) syncSheet().then(changed => { const h = location.hash.slice(1) || 'home'; if (changed && (h === 'home' || h === 'pieces') && !V.querySelector('form :focus,form[data-f=edit]')) route(); }).catch(() => {});
+if (sheetId(theSheet())) syncSheet().then(changed => { const h = location.hash.slice(1) || 'home'; if (changed && (h === 'home' || h === 'pieces' || $('#setuperr')) && !V.querySelector('form :focus,form[data-f=edit]')) route(); }).catch(() => {});

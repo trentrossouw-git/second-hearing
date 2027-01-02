@@ -1,4 +1,4 @@
-// A copy of the lists in the sheet. "Download lists.js" on the Pieces page writes this file.
+// A backup copy of the lists, used if the sheet can't be read.
 const LISTS = [
 {"tab": "Trent", "missing": 0, "pieces": [
 {"title":"Arabesque No. 1","composer":"Debussy","year":"1890","era":"Impressionist","week":0,"yt":"3cxy0ykPm4I","start":0,"end":0,"lead":"Piano","inst":"","wiki":"Two Arabesques"},
@@ -21,5 +21,8 @@ const LISTS = [
 {"title":"New World Symphony, mvt 4","composer":"Dvořák","year":"1893","era":"Romantic","week":0,"yt":"32_O-NwzFM0","start":0,"end":0,"lead":"Horns and trumpets","inst":"low strings, trombones, timpani, clarinet, full orchestra","wiki":"Symphony No. 9 (Dvořák)"},
 {"title":"Goyescas: Quejas, o la maja y el ruiseñor","composer":"Granados","year":"1911","era":"Romantic","week":0,"yt":"NjTi23owzZ0","start":0,"end":0,"lead":"Piano","inst":"","wiki":"Goyescas"},
 {"title":"Lyric Pieces: Puck","composer":"Grieg","year":"1901","era":"Romantic","week":0,"yt":"ZS-TGKbGmE8","start":0,"end":0,"lead":"Piano","inst":"","wiki":"Lyric Pieces"}
+]},
+{"tab": "Allan", "missing": 0, "pieces": [
+{"title":"Symphony No. 8","composer":"Dvořák","year":"1889","era":"Romantic","week":0,"yt":"zfP29uN33L8","start":0,"end":0,"lead":"Cellos","inst":"flute, clarinets, bassoons, horns, strings","wiki":"Symphony No. 8 (Dvořák)"}
 ]}
 ];
