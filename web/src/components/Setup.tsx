@@ -11,11 +11,13 @@ interface SetupProps {
   error: string;
   clearError: () => void;
   onStart: (players: string[]) => void;
+  /** What else to choose, above the lists. */
+  options?: ReactNode;
   children?: ReactNode;
 }
 
 /** The page before a game: how it works, who's playing, and which lists to draw from. */
-export function Setup({ name, how, players, lists, error, clearError, onStart, children }: SetupProps) {
+export function Setup({ name, how, players, lists, error, clearError, onStart, options, children }: SetupProps) {
   const form = useId();
   const input = useRef<HTMLInputElement>(null);
   const { names, off } = useBrowserState();
@@ -53,6 +55,7 @@ export function Setup({ name, how, players, lists, error, clearError, onStart, c
             <input ref={input} defaultValue={(names.length >= players.length ? names : players).join(', ')} />
           </label>
         )}
+        {options}
         {lists.length > 1 && (
           <div>
             <p className="soft" style={{ marginBottom: 8 }}>
@@ -80,6 +83,37 @@ export function Setup({ name, how, players, lists, error, clearError, onStart, c
       </div>
     </>
   );
+}
+
+interface PickProps {
+  label: string;
+  options: readonly [value: number, text: string][];
+  value: number;
+  onPick: (value: number) => void;
+}
+
+/** One of a few, as buttons. */
+export function Pick({ label, options, value, onPick }: PickProps) {
+  return (
+    <div>
+      <p className="soft" style={{ marginBottom: 8 }}>
+        {label}
+      </p>
+      <div className="row" role="group" aria-label={label}>
+        {options.map(([v, text]) => (
+          <button key={v} type="button" aria-pressed={v === value} onClick={() => onPick(v)}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A choice this browser remembers for next time. */
+export function usePick(name: string, usual: number): [number, (value: number) => void] {
+  const { picks } = useBrowserState();
+  return [picks?.[name] ?? usual, (value) => update((s) => ({ picks: { ...s.picks, [name]: value } }))];
 }
 
 export function Title({ children }: { children: ReactNode }) {

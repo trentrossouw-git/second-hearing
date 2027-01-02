@@ -16,9 +16,11 @@ export interface BrowserState {
   /** Players' names, from the last game. */
   names: string[];
   /** The bingo card: what each square asks for, and which are marked. */
-  card: { c: number[]; on: number[] } | null;
+  card: { c: number[]; on: number[]; level?: number } | null;
   /** The shared lists the last piece was added to. */
   addTo?: string[];
+  /** What was last chosen before each game. */
+  picks?: Record<string, number>;
   /** Weeks and lists opened or closed in Pieces, by name. */
   open?: Record<string, boolean>;
 }

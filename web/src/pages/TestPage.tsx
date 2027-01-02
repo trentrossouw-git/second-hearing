@@ -21,19 +21,20 @@ function weekDeck(book: Book, wanted: number) {
 
 export function TestPage({ week, book }: PageProps & { week: number }) {
   const [deck] = useState(() => weekDeck(book, week));
-  return deck.length ? <Round mode="test" deck={deck} book={book} /> : <NoMusic />;
+  const spare = () => shuffle(ready(book.planned).filter((p) => !deck.includes(p)));
+  return deck.length ? <Round mode="test" deck={deck} spare={spare()} book={book} /> : <NoMusic />;
 }
 
 /** Ten from one list, the least heard first. */
 export function ListTestPage({ name, book }: PageProps & { name: string }) {
-  const [deck] = useState(() => {
+  const [all] = useState(() => {
     const s = browserState();
     return shuffle(ready(book.all).filter((p) => p.lists.includes(name)))
-      .sort((a, b) => fresh(s, a.id) - fresh(s, b.id))
-      .slice(0, 10);
+      .sort((a, b) => fresh(s, a.id) - fresh(s, b.id));
   });
+  const deck = all.slice(0, 10);
   useEffect(() => {
     if (!deck.length) window.location.hash = 'pieces';
-  }, [deck]);
-  return deck.length ? <Round mode="test" deck={deck} book={book} /> : null;
+  }, [deck.length]);
+  return deck.length ? <Round mode="test" deck={deck} spare={all.slice(10)} book={book} /> : null;
 }

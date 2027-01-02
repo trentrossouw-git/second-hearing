@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Round } from '../components/Round';
-import { Setup, Title } from '../components/Setup';
+import { Pick, Setup, Title, usePick } from '../components/Setup';
 import type { PageProps } from '../hooks/useLibrary';
 import { fresh, pool, ready } from '../lib/book';
 import { browserState } from '../lib/browser';
@@ -10,8 +10,9 @@ import type { Piece } from '../lib/types';
 export function WildcardPage({ book }: PageProps) {
   const [deck, setDeck] = useState<Piece[] | null>(null);
   const [error, setError] = useState('');
+  const [count, setCount] = usePick('wildcard', 10);
   const pieces = ready(book.unseen);
-  if (deck) return <Round mode="wildcard" deck={deck} book={book} />;
+  if (deck) return <Round mode="wildcard" deck={deck.slice(0, count)} spare={deck.slice(count)} book={book} />;
   if (!pieces.length) return <NoWildcards />;
   const start = () => {
     const s = browserState();
@@ -22,7 +23,26 @@ export function WildcardPage({ book }: PageProps) {
   return (
     <Setup
       name="Wildcard"
-      how="The weekly test, with pieces from everyone’s lists."
+      how={
+        <>
+          The weekly test, with pieces from everyone’s lists.
+          <br />
+          Two points for the piece, two for the composer and one for the era. Each hint costs one.
+        </>
+      }
+      options={
+        <Pick
+          label="Pieces"
+          options={[
+            [5, '5'],
+            [10, '10'],
+            [20, '20'],
+            [999, 'All'],
+          ]}
+          value={count}
+          onPick={setCount}
+        />
+      }
       lists={book.listNames.filter((n) => n !== 'Plan' && pieces.some((p) => p.lists.includes(n)))}
       error={error}
       clearError={() => setError('')}
