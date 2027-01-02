@@ -1,0 +1,9 @@
+node_modules/
+web/dist/
+dist/
+.cloudflare/
+.wrangler/
+.cf/
+.dev.vars
+.DS_Store
+*.tsbuildinfo

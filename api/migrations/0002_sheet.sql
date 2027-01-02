@@ -1,0 +1,56 @@
+-- What was in the Google Sheet (its Trent and Allan tabs) and in pieces.js on
+-- 2 January 2027. Later changes are made in the app, not here.
+
+INSERT INTO pieces (id, title, composer, year, era, week, youtube, start_s, end_s, lead, instruments, wikipedia, recording, tempo) VALUES
+  ('bach-toccata-and-fugue-in-d-minor-bwv-565', 'Toccata and Fugue in D minor, BWV 565', 'Bach', 'early 1700s', 'Baroque', 1, 'Pi0IuyTS_ic', 0, 0, 'Organ', '', 'Toccata and Fugue in D minor, BWV 565', '', 0),
+  ('vivaldi-the-four-seasons-spring-mvt-1', 'The Four Seasons: Spring, mvt 1', 'Vivaldi', 'pub. 1725', 'Baroque', 1, 'Lp09AT48bKI', 0, 0, 'Violin', 'strings, harpsichord', 'The Four Seasons (Vivaldi)', '', 0),
+  ('pachelbel-canon-in-d', 'Canon in D', 'Pachelbel', 'late 1600s', 'Baroque', 1, 'JvNQLJ1_HQ0', 0, 0, 'Violins', 'three violins, cello, harpsichord or organ', 'Pachelbel''s Canon', '', 0),
+  ('handel-messiah-hallelujah-chorus', 'Messiah: Hallelujah chorus', 'Handel', '1741', 'Baroque', 1, 'U69gSDCXw24', 0, 0, 'Choir', 'trumpets, timpani, oboes, strings, organ', 'Messiah (Handel)', '', 0),
+  ('mozart-eine-kleine-nachtmusik-mvt-1', 'Eine kleine Nachtmusik, mvt 1', 'Mozart', '1787', 'Classical', 1, 'nDNV4e1pCUI', 0, 0, 'Strings', 'violins, violas, cellos, double basses', 'Eine kleine Nachtmusik', '', 0),
+  ('mozart-symphony-no-40-mvt-1', 'Symphony No. 40, mvt 1', 'Mozart', '1788', 'Classical', 1, '6TL1mbqhgeg', 0, 0, 'Violins', 'strings, flute, oboes, clarinets, bassoons, horns', 'Symphony No. 40 (Mozart)', '', 0),
+  ('debussy-arabesque-no-1', 'Arabesque No. 1', 'Debussy', '1890', 'Impressionist', NULL, '3cxy0ykPm4I', 0, 0, 'Piano', '', 'Two Arabesques', 'Michael Korstick', 63),
+  ('liszt-un-sospiro', 'Un sospiro', 'Liszt', '1849', 'Romantic', NULL, 'Q6AvlcY0bak', 0, 0, 'Piano', '', 'Three Concert Études', 'André Watts', 60),
+  ('schubert-impromptu-in-g-flat-op-90-no-3', 'Impromptu in G-flat, Op. 90 No. 3', 'Schubert', '1827', 'Romantic', NULL, 'dMi9AHqKWWs', 0, 0, 'Piano', '', 'Impromptus (Schubert)', 'Krystian Zimerman', 72),
+  ('moszkowski-piano-concerto-no-2-in-e-mvt-2', 'Piano Concerto No. 2 in E, mvt 2', 'Moszkowski', '1898', 'Romantic', NULL, '4iXawr9iVjY', 0, 0, 'Piano', 'orchestra', 'Piano Concerto No. 2 (Moszkowski)', 'Markus Pawlik, Antoni Wit', 76),
+  ('shostakovich-the-gadfly-romance', 'The Gadfly: Romance', 'Shostakovich', '1955', '20th century on', NULL, '8bb32j3h_QI', 0, 0, 'Violin', 'piano', 'The Gadfly Suite', 'Tasmin Little, Piers Lane', 97),
+  ('chopin-ballade-no-1-in-g-minor', 'Ballade No. 1 in G minor', 'Chopin', '1835', 'Romantic', NULL, 'k4vHIIFVL90', 0, 0, 'Piano', '', 'Ballade No. 1 (Chopin)', 'Krystian Zimerman', 90),
+  ('kapustin-paraphrase-on-aquarela-do-brasil', 'Paraphrase on Aquarela do Brasil', 'Kapustin', '2003', '20th century on', NULL, 'JqcXEL43DbQ', 0, 0, 'Piano', '', 'Nikolai Kapustin', 'Nikolai Kapustin', 135),
+  ('mendelssohn-capriccio-brillant-andante', 'Capriccio brillant: Andante', 'Mendelssohn', '1832', 'Romantic', NULL, 'DVYkRIaea-c', 0, 0, 'Piano', 'orchestra', 'Felix Mendelssohn', 'Matthias Kirschnereit, Michael Sanderling', 79),
+  ('respighi-six-pieces-notturno', 'Six Pieces: Notturno', 'Respighi', '1903', 'Romantic', NULL, 'TsX0phG4_WA', 0, 0, 'Piano', '', 'Ottorino Respighi', 'Konstantin Scherbakov', 65),
+  ('beethoven-emperor-concerto-piano-concerto-no-5-mvt-2', 'Emperor Concerto (Piano Concerto No. 5), mvt 2', 'Beethoven', '1809', 'Classical', NULL, '7mVc8CL2mws', 0, 0, 'Piano', 'muted strings, woodwind, horns', 'Piano Concerto No. 5 (Beethoven)', 'Lang Lang, Andris Nelsons', 49),
+  ('tchaikovsky-the-nutcracker-pas-de-deux', 'The Nutcracker: Pas de deux', 'Tchaikovsky', '1892', 'Romantic', NULL, 'rvfTaxEAQPc', 0, 0, 'Cellos', 'harp, strings, woodwind, brass', 'The Nutcracker', 'Berlin Philharmonic, Simon Rattle', 73),
+  ('finzi-eclogue', 'Eclogue', 'Finzi', '1927', '20th century on', NULL, 'rGO9LpZTpRU', 0, 0, 'Piano', 'strings', 'Gerald Finzi', 'Mark Bebbington, Royal Philharmonic', 65),
+  ('r-schumann-kinderszenen-traumerei', 'Kinderszenen: Träumerei', 'R. Schumann', '1838', 'Romantic', NULL, 'EuqHY03aBec', 0, 0, 'Piano', '', 'Kinderszenen', 'Vladimir Horowitz', 62),
+  ('moncayo-huapango', 'Huapango', 'Moncayo', '1941', '20th century on', NULL, 'YwoDQHC-r-o', 0, 0, 'Full orchestra', 'harp, trumpet, trombone, percussion', 'José Pablo Moncayo', 'Sociedad Filarmónica de Conciertos', 148),
+  ('liszt-hungarian-rhapsody-no-2', 'Hungarian Rhapsody No. 2', 'Liszt', '1847', 'Romantic', NULL, 'gUluJSJRqTw', 0, 0, 'Piano', '', 'Hungarian Rhapsody No. 2', 'Vladimir Horowitz, 1953', 115),
+  ('grieg-wedding-day-at-troldhaugen', 'Wedding Day at Troldhaugen', 'Grieg', '1896', 'Romantic', NULL, 'WLXVYOI_TtY', 0, 0, 'Piano', '', 'Wedding Day at Troldhaugen', 'Joseph Cooper', 104),
+  ('grieg-holberg-suite-praeludium', 'Holberg Suite: Praeludium', 'Grieg', '1884', 'Romantic', NULL, 'Le8sxMUFUcQ', 0, 0, 'Strings', '', 'Holberg Suite', 'Gothenburg Symphony, Neeme Järvi', 73),
+  ('dvorak-new-world-symphony-mvt-4', 'New World Symphony, mvt 4', 'Dvořák', '1893', 'Romantic', NULL, '32_O-NwzFM0', 0, 0, 'Horns and trumpets', 'low strings, trombones, timpani, clarinet, full orchestra', 'Symphony No. 9 (Dvořák)', 'Vienna Philharmonic, Herbert von Karajan', 140),
+  ('granados-goyescas-quejas-o-la-maja-y-el-ruisenor', 'Goyescas: Quejas, o la maja y el ruiseñor', 'Granados', '1911', 'Romantic', NULL, 'NjTi23owzZ0', 0, 0, 'Piano', '', 'Goyescas', 'Alicia de Larrocha', 68),
+  ('grieg-lyric-pieces-puck', 'Lyric Pieces: Puck', 'Grieg', '1901', 'Romantic', NULL, 'ZS-TGKbGmE8', 0, 0, 'Piano', '', 'Lyric Pieces', 'Mikhail Pletnev', 171),
+  ('dvorak-symphony-no-8', 'Symphony No. 8', 'Dvořák', '1889', 'Romantic', NULL, 'zfP29uN33L8', 0, 0, 'Cellos', 'flute, clarinets, bassoons, horns, strings', 'Symphony No. 8 (Dvořák)', '', 131);
+
+INSERT INTO lists (id, name) VALUES (1, 'Trent'), (2, 'Allan');
+
+INSERT INTO list_pieces (list_id, piece_id) VALUES
+  (1, 'debussy-arabesque-no-1'),
+  (1, 'liszt-un-sospiro'),
+  (1, 'schubert-impromptu-in-g-flat-op-90-no-3'),
+  (1, 'moszkowski-piano-concerto-no-2-in-e-mvt-2'),
+  (1, 'shostakovich-the-gadfly-romance'),
+  (1, 'chopin-ballade-no-1-in-g-minor'),
+  (1, 'kapustin-paraphrase-on-aquarela-do-brasil'),
+  (1, 'mendelssohn-capriccio-brillant-andante'),
+  (1, 'respighi-six-pieces-notturno'),
+  (1, 'beethoven-emperor-concerto-piano-concerto-no-5-mvt-2'),
+  (1, 'tchaikovsky-the-nutcracker-pas-de-deux'),
+  (1, 'finzi-eclogue'),
+  (1, 'r-schumann-kinderszenen-traumerei'),
+  (1, 'moncayo-huapango'),
+  (1, 'liszt-hungarian-rhapsody-no-2'),
+  (1, 'grieg-wedding-day-at-troldhaugen'),
+  (1, 'grieg-holberg-suite-praeludium'),
+  (1, 'dvorak-new-world-symphony-mvt-4'),
+  (1, 'granados-goyescas-quejas-o-la-maja-y-el-ruisenor'),
+  (1, 'grieg-lyric-pieces-puck'),
+  (2, 'dvorak-symphony-no-8');
