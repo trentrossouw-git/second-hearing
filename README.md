@@ -2,7 +2,7 @@
 
 Learn to recognise classical pieces by ear: a test each week, and games to play with them.
 
-The app is at **https://trentrossouw-git.github.io/second-hearing/second-hearing/**, on GitHub Pages. The lists are in a D1 database behind a small API on Cloudflare, on the free plan.
+The app is at **https://trentrossouw-git.github.io/second-hearing/**, on GitHub Pages. The lists are in a D1 database behind a small API on Cloudflare, on the free plan.
 
 ## Layout
 
@@ -24,7 +24,7 @@ second-hearing/
 │   │   └── lib/             validation, errors
 │   └── tests/               unit tests (vitest)
 ├── web/                     React app
-│   ├── redirect.html        sends the top of the Pages site to the app
+│   ├── redirect.html        sends links to the app's old address on to the new one
 │   └── src/
 │       ├── pages/           Home, Test, Listen, Pieces, Add, and the games
 │       ├── components/      the stage, the answer, notes, forms

@@ -61,7 +61,7 @@ Someone with admin rights on the repository opens **Settings > Pages** and sets 
 
 ## 5. Merge
 
-Merge to `main`. The Pages workflow builds the app and publishes it at the same address as before. Open it, and check that the pieces load and that the edit key works in Add.
+Merge to `main`. The Pages workflow builds the app and publishes it at https://trentrossouw-git.github.io/second-hearing/. Links to the old address, one folder further down, are sent on to it. Open it, and check that the pieces load and that the edit key works in Add.
 
 ---
 
