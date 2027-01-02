@@ -36,6 +36,18 @@ export default defineConfig(({ mode }) => ({
 
       // Whoever has this can change the shared lists. docs/SETUP.md, step 2.
       EDIT_KEY: mode === 'e2e' ? bindings.text('end-to-end-edit-key') : bindings.secret(),
+
+      // Works out which piece a YouTube link is, on the account's free daily
+      // allowance. There's no local copy, and `cf dev` won't start with it unless
+      // you're logged in, so `npm run dev` leaves it out and `npm run dev:ai`
+      // has it. The end-to-end tests use stand-ins.
+      ...(mode === 'e2e' && {
+        AI_TEST_URL: bindings.text('http://127.0.0.1:5175/ai'),
+        YOUTUBE_TEST_URL: bindings.text('http://127.0.0.1:5175'),
+      }),
+      ...(mode !== 'e2e' && mode !== 'development' && { AI: bindings.ai() }),
+      // Has to be one the free plan may use. docs/SETUP.md, "The model".
+      LOOKUP_MODEL: bindings.text('@cf/google/gemma-4-26b-a4b-it'),
     },
   },
 }));

@@ -1,14 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { PieceFields, nextWeek, readFields } from '../components/PieceFields';
 import { useAction } from '../hooks/useAction';
 import { useRefreshLibrary, type PageProps } from '../hooks/useLibrary';
-import { addNotes, addPieces, checkKey } from '../lib/api';
+import { addNotes, addPieces, checkKey, lookUp } from '../lib/api';
 import { dropOwn, keepPiece, update, useBrowserState } from '../lib/browser';
 import { setEditKey, useIsEditor } from '../lib/editKey';
 import { useStage } from '../lib/player';
 import { rowsToPieces, table } from '../lib/rows';
-import { idOf } from '../lib/text';
-import type { LocalPiece } from '../lib/types';
+import { idOf, parseYt } from '../lib/text';
+import type { LocalPiece, Lookup, Piece } from '../lib/types';
 
 const COLUMNS = ['Week', 'Piece', 'Composer', 'Year', 'Era', 'YouTube'];
 
@@ -221,6 +221,21 @@ function OnePiece({ book }: PageProps) {
   const refresh = useRefreshLibrary();
   const { busy, error, setError, run } = useAction();
   const [added, setAdded] = useState({ n: 0, title: '' });
+  const form = useRef<HTMLFormElement>(null);
+  const [draft, setDraft] = useState<Piece | undefined>();
+  /** Counts up so the form starts again with the new details in it. */
+  const [drafts, setDrafts] = useState(0);
+  const fill = ({ guess }: Lookup, link: { yt: string; start: number }) => {
+    // Where it's going may have been typed already.
+    const typed = new FormData(form.current ?? undefined);
+    const lists = String(typed.get('lists') ?? '').split(',').map((n) => n.trim()).filter(Boolean); // prettier-ignore
+    const week = Number(typed.get('week')) || undefined;
+    const known = guess ?? { title: '', composer: '', year: '', era: '' as const };
+    setDraft({ id: '', shared: false, own: false, ...known, ...link, lists, week });
+    setDrafts((n) => n + 1);
+    setAdded((a) => ({ ...a, title: '' }));
+    setError('');
+  };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setAdded((a) => ({ ...a, title: '' }));
@@ -233,15 +248,17 @@ function OnePiece({ book }: PageProps) {
         await addPieces([{ id, piece: read.piece, lists: read.lists }]);
         await refresh();
       } else keepPiece(id, read.piece);
+      setDraft(undefined);
       setAdded((a) => ({ n: a.n + 1, title: read.piece.title }));
     });
   };
   return (
     <section className="big">
       <h2>One piece</h2>
+      {editor && <FromLink key={`link-${added.n}`} book={book} onFound={fill} />}
       {/* A new key empties the form once a piece is in. */}
-      <form key={`${added.n}-${editor}`} className="gap" onSubmit={submit}>
-        <PieceFields week={nextWeek(book)} editor={editor} error={error} />
+      <form key={`${added.n}-${drafts}-${editor}`} ref={form} className="gap" onSubmit={submit}>
+        <PieceFields piece={draft} week={nextWeek(book)} editor={editor} error={error} />
         <button className="main gap" disabled={busy}>
           {busy ? 'Adding...' : 'Add'}
         </button>
@@ -250,5 +267,50 @@ function OnePiece({ book }: PageProps) {
         </p>
       </form>
     </section>
+  );
+}
+
+/** Paste a link, and the form below is filled in with what the video probably is. */
+function FromLink({ book, onFound }: PageProps & { onFound: (found: Lookup, link: { yt: string; start: number }) => void }) {
+  const { busy, error, setError, run } = useAction();
+  const [found, setFound] = useState<Lookup | null>(null);
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setFound(null);
+    const link = parseYt(new FormData(e.currentTarget).get('link'));
+    if (!link) return setError('That doesn’t look like a YouTube link.');
+    const already = book.all.find((p) => p.yt === link.yt);
+    if (already) return setError(`Already in, as ${already.title} by ${already.composer}.`);
+    void run(async () => {
+      const result = await lookUp(link.yt);
+      setFound(result);
+      onFound(result, link);
+    });
+  };
+  return (
+    <form className="stack gap" onSubmit={submit}>
+      <label>
+        Start from a YouTube link
+        <input name="link" required autoComplete="off" placeholder="https://youtu.be/..." />
+      </label>
+      <button className="main" disabled={busy}>
+        {busy ? 'Looking...' : 'Fill in'}
+      </button>
+      <p role="status">
+        {found && (
+          <>
+            {found.problem || 'Check these before adding. The year, era and instruments are the likeliest to be wrong.'}{' '}
+            <span className="soft">
+              The video is “{found.video.title}”{found.video.channel && `, from ${found.video.channel}`}.
+            </span>
+          </>
+        )}
+      </p>
+      {error && (
+        <p className="err" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }

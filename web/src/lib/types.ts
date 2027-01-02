@@ -40,6 +40,30 @@ export interface AddResult {
   already: number;
 }
 
+/** A YouTube video, as YouTube describes it. */
+export interface Video {
+  title: string;
+  channel: string;
+}
+
+/** What a video probably is, for someone to check. Empty where it isn't known. */
+export interface Guess {
+  title: string;
+  composer: string;
+  year: string;
+  era: Era | '';
+  recording: string;
+  lead: string;
+  inst: string;
+}
+
+export interface Lookup {
+  video: Video;
+  guess: Guess | null;
+  /** Why there's no guess, or ''. */
+  problem: string;
+}
+
 // ── Only in the browser ─────────────────────────────────────────────────────
 
 export type Note = SharedNote;

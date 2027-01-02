@@ -4,6 +4,12 @@ export interface Env {
   APP_ORIGINS: string;
   /** Lets its holder change the shared lists. */
   EDIT_KEY?: string;
+  /** Works out what a YouTube video is. Left out of `npm run dev` and the end-to-end tests. */
+  AI?: Ai;
+  LOOKUP_MODEL: string;
+  /** Stand-ins for the model and YouTube. Only set by the end-to-end tests. */
+  AI_TEST_URL?: string;
+  YOUTUBE_TEST_URL?: string;
 }
 
 // ── Everything below is what the API returns. web/src/lib/types.ts has its own
@@ -54,4 +60,28 @@ export interface Library {
 export interface AddResult {
   added: number;
   already: number;
+}
+
+/** A YouTube video, as YouTube describes it. */
+export interface Video {
+  title: string;
+  channel: string;
+}
+
+/** What a video probably is, for someone to check. Empty where it isn't known. */
+export interface Guess {
+  title: string;
+  composer: string;
+  year: string;
+  era: Era | '';
+  recording: string;
+  lead: string;
+  inst: string;
+}
+
+export interface Lookup {
+  video: Video;
+  guess: Guess | null;
+  /** Why there's no guess, or ''. */
+  problem: string;
 }

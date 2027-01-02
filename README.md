@@ -18,7 +18,8 @@ second-hearing/
 │   │   ├── index.ts         where requests come in
 │   │   ├── types.ts         Env, and every shape the API returns
 │   │   ├── middleware/      which sites may call it, and the edit key
-│   │   ├── routes/          library, pieces, notes
+│   │   ├── routes/          library, pieces, notes, lookup
+│   │   ├── lookup/          what a YouTube link is: YouTube's title, then a small AI model
 │   │   ├── db/              every query
 │   │   └── lib/             validation, errors
 │   └── tests/               unit tests (vitest)
@@ -45,6 +46,8 @@ npm run dev                    # http://localhost:5173, app and API together
 
 To try editing, type the key from `.dev.vars` into Add > Shared lists.
 
+YouTube links are only worked out with `npm run dev:ai`, which uses the real model, so run `npx cf auth login` first.
+
 Deployment is in **[docs/SETUP.md](docs/SETUP.md)**.
 
 ## Checks
@@ -57,6 +60,8 @@ npm run test:e2e               # the real Worker and a fresh local D1
 ## Changing the lists
 
 **With the edit key**, in Add > Shared lists, what you add, edit or delete is for everyone, and so are notes. **Without it**, changes stay in that browser. If you enter the key later, Add offers to share what was only there.
+
+**Start from a YouTube link**, also with the edit key, fills in the form with what the video probably is. Check it before adding: the year, era and instruments are guesses.
 
 **Paste rows** takes rows copied from any spreadsheet, or CSV, with column names. Piece and Composer are needed. Week, Year, Era, YouTube, Start, End, Lead, Instruments, Wikipedia, Recording and Tempo are optional. Rows with a Week go on the plan. A piece needs a YouTube link before it's played.
 

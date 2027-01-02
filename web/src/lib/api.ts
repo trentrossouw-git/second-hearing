@@ -1,5 +1,5 @@
 import { editKey } from './editKey';
-import type { AddResult, Library, LocalPiece, Note } from './types';
+import type { AddResult, Library, LocalPiece, Lookup, Note } from './types';
 
 /** '' when the Worker serves the app too. GitHub Pages sets it, in .env.pages. */
 const BASE = import.meta.env.VITE_API_URL ?? '';
@@ -65,3 +65,5 @@ export const savePiece = (id: string, piece: LocalPiece, lists: string[]) =>
 export const deletePiece = (id: string) => send<{ deleted: true }>('DELETE', `/api/pieces/${encodeURIComponent(id)}`);
 export const addNotes = (notes: Note[]) => send<{ added: number }>('POST', '/api/notes', { notes });
 export const deleteNote = (at: number) => send<{ deleted: true }>('DELETE', `/api/notes/${at}`);
+/** What a YouTube video probably is. Saves nothing. */
+export const lookUp = (yt: string) => send<Lookup>('POST', '/api/lookup', { yt });

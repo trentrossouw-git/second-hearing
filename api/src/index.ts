@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { ApiError, logError } from './lib/errors';
 import { allowApp, requireEditor, type App } from './middleware/auth';
 import { libraryRoutes } from './routes/library';
+import { lookupRoutes } from './routes/lookup';
 import { noteRoutes } from './routes/notes';
 import { pieceRoutes } from './routes/pieces';
 import type { Env } from './types';
@@ -31,5 +32,6 @@ app.get('/api/editor', requireEditor, (c) => c.json({ editor: true }));
 app.route('/api/library', libraryRoutes);
 app.route('/api/pieces', pieceRoutes);
 app.route('/api/notes', noteRoutes);
+app.route('/api/lookup', lookupRoutes);
 
 export default { fetch: app.fetch } satisfies ExportedHandler<Env>;

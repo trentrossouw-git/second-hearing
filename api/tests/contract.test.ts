@@ -12,6 +12,7 @@ describe('what the API returns is what the web app expects', () => {
     expectTypeOf<web.SharedNote>().toEqualTypeOf<api.SharedNote>();
     expectTypeOf<web.Library>().toEqualTypeOf<api.Library>();
     expectTypeOf<web.AddResult>().toEqualTypeOf<api.AddResult>();
+    expectTypeOf<web.Lookup>().toEqualTypeOf<api.Lookup>();
   });
 
   it('offers the same choices', () => {

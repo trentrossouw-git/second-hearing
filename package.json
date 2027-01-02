@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "cf dev",
+    "dev:ai": "cf dev --mode ai",
     "typecheck": "tsc --noEmit && tsc --noEmit -p api && tsc --noEmit -p web",
     "test": "vitest run --root api",
     "test:watch": "vitest --root api",

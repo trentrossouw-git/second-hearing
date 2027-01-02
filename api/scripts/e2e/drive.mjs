@@ -1,5 +1,6 @@
 /** Run by run.sh, against a fresh local database. */
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 
 const BASE = process.argv[2];
 const KEY = 'end-to-end-edit-key';
@@ -59,6 +60,7 @@ await check('nothing changes without the edit key', async () => {
     ['DELETE', '/api/pieces/liszt-un-sospiro'],
     ['POST', '/api/notes', { notes: [{ piece: 'liszt-un-sospiro', t: 1, text: 'x', at: 1 }] }],
     ['DELETE', '/api/notes/1'],
+    ['POST', '/api/lookup', { yt: 'Q6AvlcY0bak' }],
     ['GET', '/api/editor'],
   ];
   for (const [method, path, body] of writes) {
@@ -130,6 +132,66 @@ await check('deleting a piece takes its notes and empty lists', async () => {
   await call('DELETE', '/api/pieces/dvorak-symphony-no-8');
   assert.ok((await library()).pieces.every((p) => !p.lists.includes('Allan')));
 });
+
+/** Stands in for YouTube and the model, at the addresses in cloudflare.config.ts. */
+const videos = {
+  Q6AvlcY0bak: [200, { title: 'Liszt: Un sospiro', author_name: 'André Watts - Topic' }],
+  notAllowed1: [401, 'Unauthorized'],
+  brokenVideo: [500, 'Oops'],
+};
+const answers = {
+  good: [200, { choices: [{ message: { content: '{"title":"Un sospiro","composer":"Liszt","year":"1849","era":"Romantic","performer":"André Watts","lead":"Piano","instruments":""}' } }] }],
+  vague: [200, { choices: [{ message: { content: 'No idea, sorry.' } }] }],
+  usedUp: [429, '3036: You have used up your daily free allocation of 10,000 neurons.'],
+};
+let answer = 'good';
+let asked;
+const standIn = createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  if (url.pathname === '/ai') asked = JSON.parse(body);
+  const [status, reply] =
+    url.pathname === '/ai' ? answers[answer] : (videos[new URL(url.searchParams.get('url')).searchParams.get('v')] ?? [404, 'Not Found']);
+  res.writeHead(status).end(typeof reply === 'string' ? reply : JSON.stringify(reply));
+});
+await new Promise((done, failed) => standIn.once('error', failed).listen(5175, '127.0.0.1', done));
+const lookup = (yt) => call('POST', '/api/lookup', { body: { yt } });
+
+await check('a YouTube link becomes a piece to check, and nothing is saved', async () => {
+  const before = await library();
+  const { status, body } = await lookup('Q6AvlcY0bak');
+  assert.equal(status, 200);
+  assert.deepEqual(body, {
+    video: { title: 'Liszt: Un sospiro', channel: 'André Watts' },
+    guess: { title: 'Un sospiro', composer: 'Liszt', year: '1849', era: 'Romantic', recording: 'André Watts', lead: 'Piano', inst: '' },
+    problem: '',
+  });
+  assert.match(asked.messages[1].content, /Un sospiro/);
+  assert.deepEqual(await library(), before);
+});
+
+await check('a lookup that goes wrong says why', async () => {
+  for (const [kind, message] of [['vague', /Couldn't work out/], ['usedUp', /used up/]]) {
+    answer = kind;
+    const { status, body } = await lookup('Q6AvlcY0bak');
+    assert.equal(status, 200);
+    assert.equal(body.guess, null);
+    assert.equal(body.video.title, 'Liszt: Un sospiro');
+    assert.match(body.problem, message);
+  }
+  for (const [yt, status, message] of [
+    ['gone-video1', 404, /no video/],
+    ['notAllowed1', 422, /private/],
+    ['brokenVideo', 502, /didn't answer/],
+    ['https://youtu.be/Q6AvlcY0bak', 400, /YouTube link/],
+  ]) {
+    const r = await lookup(yt);
+    assert.equal(r.status, status, yt);
+    assert.match(r.body.error.message, message);
+  }
+});
+standIn.close();
 
 await check('an unknown address is an error, not the app', async () => {
   assert.equal((await call('GET', '/api/nothing')).status, 404);

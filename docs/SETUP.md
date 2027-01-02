@@ -75,6 +75,10 @@ Merge to `main`. The Pages workflow builds the app and publishes it at the same 
 
 **Changing the edit key.** Repeat steps 2 and 3. Everyone using the old key has to enter the new one.
 
+**The model.** Add > Start from a YouTube link asks YouTube for the video's title and channel, then a small model on Workers AI which piece it is. There's nothing to set up. It needs the edit key, because every lookup uses some of the account's free daily allowance of 10,000 neurons, shared with anything else on the account that uses Workers AI. One lookup should take about 11, so that's several hundred a day. On the free plan, once it's used up, lookups stop until 00:00 UTC and nothing is charged. On a paid plan, going over costs money.
+
+Cloudflare retires models now and then, and lookups then stop finding anything. To change it, set `LOOKUP_MODEL` in `cloudflare.config.ts` to another text model and deploy. Some need a paid plan: [the pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/) lists them.
+
 **Backups.** Pieces > Download as CSV has the pieces and their lists, but not the notes. D1 also keeps its own history (Time Travel), which can put the whole database back to an earlier minute, up to 7 days back on the free plan.
 
 **Going back to the old site.** Revert the merge on `main`, then set the Pages source back to **Deploy from a branch**, `main`, `/ (root)`. The old site reads the Google Sheet, so leave that shared until you're happy.
