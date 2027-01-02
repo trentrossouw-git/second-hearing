@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const PAGES = ['home', 'pieces', 'games', 'add', 'test', 'wildcard', 'timeline', 'buzzer', 'bingo', 'card'] as const;
+const PAGES = ['home', 'pieces', 'games', 'add', 'test', 'wildcard', 'timeline', 'buzzer', 'bingo', 'odd', 'card'] as const;
 /** Hash routing, so every view can be linked to on GitHub Pages without server rewrites. */
 export type Page = (typeof PAGES)[number] | 'listen' | 'list';
 

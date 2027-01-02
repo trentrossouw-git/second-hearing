@@ -11,6 +11,7 @@ import { CardPage } from './pages/CardPage';
 import { GamesPage } from './pages/GamesPage';
 import { HomePage } from './pages/HomePage';
 import { ListenPage } from './pages/ListenPage';
+import { OddPage } from './pages/OddPage';
 import { PiecesPage } from './pages/PiecesPage';
 import { ListTestPage, TestPage } from './pages/TestPage';
 import { TimelinePage } from './pages/TimelinePage';
@@ -21,7 +22,7 @@ const TABS = [
   ['games', 'Games'],
   ['add', 'Add'],
 ] as const;
-const GAMES: Page[] = ['games', 'timeline', 'buzzer', 'bingo', 'wildcard'];
+const GAMES: Page[] = ['games', 'timeline', 'buzzer', 'bingo', 'wildcard', 'odd'];
 
 export default function App() {
   const route = useRoute();
@@ -70,6 +71,7 @@ export default function App() {
               {page === 'wildcard' && <WildcardPage book={book} />}
               {page === 'timeline' && <TimelinePage book={book} />}
               {page === 'buzzer' && <BuzzerPage book={book} />}
+              {page === 'odd' && <OddPage book={book} />}
               {page === 'bingo' && <BingoPage book={book} />}
             </>
           )}

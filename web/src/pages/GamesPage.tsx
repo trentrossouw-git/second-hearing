@@ -10,6 +10,7 @@ export function GamesPage() {
         <a href="#buzzer">Buzzer</a>
         <a href="#bingo">Bingo</a>
         <a href="#wildcard">Wildcard</a>
+        <a href="#odd">Odd one out</a>
       </div>
     </>
   );
