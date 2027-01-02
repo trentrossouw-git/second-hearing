@@ -14,6 +14,21 @@
   <main id="view"></main>
   <section id="stage" aria-label="Stage">
     <div class="screen"><div id="yt"></div></div>
+    <div id="orch"><svg aria-label="Players in order of year, and a conductor"><defs>
+<radialGradient id="o-glow" cx=".5" cy=".72" r=".74"><stop offset="0" stop-color="#eda765"/><stop offset=".3" stop-color="#c0633a"/><stop offset=".62" stop-color="#642021"/><stop offset="1" stop-color="#1c090b"/></radialGradient>
+<linearGradient id="o-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a3d28"/><stop offset=".25" stop-color="#4b1b18"/><stop offset="1" stop-color="#150708"/></linearGradient>
+<linearGradient id="o-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a6" stop-opacity=".55"/><stop offset="1" stop-color="#ffd09a" stop-opacity=".2"/></linearGradient>
+<radialGradient id="o-pool"><stop offset="0" stop-color="#ffc98c" stop-opacity=".42"/><stop offset="1" stop-color="#ffc98c" stop-opacity="0"/></radialGradient>
+<radialGradient id="o-sh"><stop offset="0" stop-color="#0c0304" stop-opacity=".75"/><stop offset="1" stop-color="#0c0304" stop-opacity="0"/></radialGradient>
+<linearGradient id="o-ink" gradientUnits="userSpaceOnUse" x1="0" y1="-300" x2="0" y2="0"><stop offset="0" stop-color="#1d0a0c"/><stop offset=".6" stop-color="#210c0e"/><stop offset="1" stop-color="#170708"/></linearGradient>
+<linearGradient id="o-rim" gradientUnits="userSpaceOnUse" x1="0" y1="-310" x2="0" y2="-30"><stop offset="0" stop-color="#ffc893"/><stop offset=".35" stop-color="#f09d5f"/><stop offset=".62" stop-color="#a2512f" stop-opacity=".7"/><stop offset="1" stop-color="#6b2a20" stop-opacity="0"/></linearGradient>
+<linearGradient id="o-rim2" gradientUnits="userSpaceOnUse" x1="0" y1="-310" x2="0" y2="-60"><stop offset="0" stop-color="#e59a63" stop-opacity=".8"/><stop offset="1" stop-color="#8a4029" stop-opacity=".5"/></linearGradient>
+<linearGradient id="o-wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a3512a"/><stop offset="1" stop-color="#4f1f14"/></linearGradient>
+<filter id="o-soft"><feGaussianBlur stdDeviation="16"/></filter>
+<radialGradient id="o-pl"><stop offset="0" stop-color="#8a3c25" stop-opacity=".75"/><stop offset=".55" stop-color="#5a2219" stop-opacity=".35"/><stop offset="1" stop-color="#5a2219" stop-opacity="0"/></radialGradient><linearGradient id="o-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dba05a"/><stop offset="1" stop-color="#7c4420"/></linearGradient><linearGradient id="o-copper" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5b2415"/><stop offset=".35" stop-color="#b9683a"/><stop offset="1" stop-color="#47190f"/></linearGradient><linearGradient id="o-rs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1514"/><stop offset="1" stop-color="#1d0a0b"/></linearGradient></defs>
+<rect id="o-bg" fill="url(#o-glow)"/><rect id="o-fl" fill="url(#o-floor)"/><rect id="o-riser" fill="url(#o-rs)"/><rect id="o-pit" fill="#180809"/><path id="o-edge" stroke="#b4683f" stroke-width="1.2" fill="none"/>
+<g id="o-world"><ellipse id="o-pitl" fill="url(#o-pl)"/><path id="o-beamp" fill="url(#o-beam)" filter="url(#o-soft)" style="mix-blend-mode:screen"/><ellipse id="o-poolp" fill="url(#o-pool)"/><g id="o-players"></g><path id="o-beamf" fill="url(#o-beam)" filter="url(#o-soft)" style="mix-blend-mode:screen;pointer-events:none"/><g id="o-labels"></g><g id="o-con" tabindex="0" role="slider" aria-label="Conductor" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"></g></g>
+</svg></div>
     <div class="drape l"></div><div class="drape r"></div>
     <p id="popnote" role="status"></p>
     <div id="dock"><p id="trouble" role="status"></p><div id="controls"></div></div>
@@ -23,6 +38,7 @@
 <script src="lists.js"></script>
 <script src="reference.js"></script>
 <script src="sheet.js"></script>
+<script src="orchestra.js"></script>
 <script src="app.js"></script>
 <script src="curtain.js"></script>
 </body>

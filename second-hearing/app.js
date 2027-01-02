@@ -74,11 +74,11 @@ const loadYt = () => ytReady ||= new Promise(res => {
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
   s.onerror = () => { ytReady = null; trouble('YouTube didn’t load.'); }; document.head.append(s);
 });
-// curtain: 'ajar' when idle, 'shut' while guessing, 'open' for the answer
-const curtain = c => { $('#stage').className = c; if (c !== 'open') $('#popnote').classList.remove('on'); controls(); };
+// curtain: 'ajar' when idle, 'shut' while guessing, 'open' for the answer, 'house' for the orchestra
+const curtain = c => { $('#stage').className = c; orch?.run(c === 'house'); if (c !== 'open') $('#popnote').classList.remove('on'); controls(); };
 const isOpen = () => $('#stage').classList.contains('open');
 const split = c => { $('#page').className = ''; $('#stage').hidden = false; curtain(c); };
-const wide = () => { stop(); $('#page').className = 'wide'; $('#stage').hidden = true; };
+const wide = () => { stop(); orch?.run(false); $('#page').className = 'wide'; $('#stage').hidden = true; };
 const idle = () => { stop(); split('ajar'); };
 function trouble(msg, extra = '') { clearTimeout(stall); $('#trouble').innerHTML = (esc(msg) + ' ' + extra).trim(); }
 async function play(p, at) { // at: seconds, or 'random'
@@ -91,7 +91,7 @@ async function play(p, at) { // at: seconds, or 'random'
 }
 function onState(e) {
   if (e.data !== 1) return playBtn();
-  trouble('');
+  trouble(''); if (G?.mode === 'timeline' && isOpen()) curtain('house');
   if (wantSeek && now) {
     const s = now.start || 0, end = now.end || yt.getDuration() || 0;
     spot = Math.floor(s + Math.random() * Math.max(0, end - s - 40)); wantSeek = null; yt.seekTo(spot, true); yt.unMute();
@@ -101,8 +101,8 @@ function onState(e) {
 function onError(e) { if (now) trouble({ 100: 'Video removed.', 153: 'Open the site from its web address.' }[e.data] || 'Video blocked here. Swap it in Pieces.'); }
 const stop = () => { clearTimeout(stall); now = null; wantSeek = null; $('#trouble').textContent = ''; try { yt?.stopVideo?.(); } catch {} };
 const playing = () => yt?.getPlayerState?.() === 1;
-const playBtn = () => { const b = $('#pp'); if (b) b.textContent = playing() ? 'Pause' : 'Play'; };
-function controls() { $('#controls').innerHTML = !now ? '' : `<button id="pp" data-a="pp">${!yt || playing() ? 'Pause' : 'Play'}</button>` + (isOpen() ? '<button data-a="top">From start</button><button data-a="bit">Same part</button>' : '<button data-a="spot">Skip ahead</button>'); }
+const playBtn = () => { if (orch) orch.playing = playing(); const b = $('#pp'); if (b) b.textContent = playing() ? 'Pause' : 'Play'; };
+function controls() { $('#controls').innerHTML = !now || $('#page').className === 'show' ? '' : `<button id="pp" data-a="pp">${!yt || playing() ? 'Pause' : 'Play'}</button>` + (isOpen() ? '<button data-a="top">From start</button><button data-a="bit">Same part</button>' : '<button data-a="spot">Skip ahead</button>'); }
 setInterval(() => {
   if (!now || !playing() || wantSeek) return;
   const t = lastT = yt.getCurrentTime(); if (now.end && t >= now.end) return yt.pauseVideo();
@@ -303,26 +303,31 @@ const setup = (name, how, f, d, names = listNames()) => html(`<form data-f="${f}
 const getNames = () => { S.names = $('#players').value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 8); save(); return S.names.length ? S.names : ['Me']; };
 const again = h => `<a class="pill main" href="#${h}" data-a="reload">Again</a>`;
 
-function vTimeline() { if (ready(all()).filter(p => yearOf(p.year)).length < 2) return empty(); idle(); setup('Timeline', 'Put each piece in year order. First to 10.', 'starttl', ['Me']); }
+// Timeline: one placed piece to start from, and a new player for every piece after it
+let orch; const tempoOf = p => +p.bpm || refKeys[plain(p.composer + ' ' + p.title)]?.[3] || 84;
+function vTimeline() { if (ready(all()).filter(p => yearOf(p.year)).length < 2) return empty(); idle(); setup('Timeline', 'Listen, then drag the conductor to where the piece belongs. Earliest on the left.', 'starttl', ['Me']); }
 function startTl(ns) {
-  const d = pool().filter(p => yearOf(p.year)); if (d.length < ns.length + 1) { $('#setuperr').textContent = `Needs ${ns.length + 1} pieces with years. Pick more lists.`; return; }
-  G = { mode: 'timeline', who: ns.map(n => ({ n, line: [d.pop()] })), deck: d, t: 0 }; tlTurn();
+  const l = pool().filter(p => yearOf(p.year)), k = Math.max(1, Math.floor(7 / ns.length)) * ns.length, seen = new Set(), d = [...l.filter(p => !seen.has(yearOf(p.year)) && seen.add(yearOf(p.year)))]; d.push(...l.filter(p => !d.includes(p)));
+  if (d.length < ns.length + 1) { $('#setuperr').textContent = `Needs ${ns.length + 1} pieces with years. Pick more lists.`; return; }
+  const n = Math.floor((Math.min(d.length, k + 1) - 1) / ns.length) * ns.length, first = d.pop();
+  orch ||= orchestra($('#orch')); G = { mode: 'timeline', who: ns.map(n => ({ n, s: 0 })), line: [first], deck: d.slice(-n), band: shuffle([...orchestra.players]), t: 0, n };
+  $('#page').className = 'show'; $('#stage').hidden = false; curtain('house'); orch.clear(); orch.seat(G.band.pop(), first.year, first.title); tlTurn();
 }
-const tcard = p => `<div class="tcard"><b>${esc(p.year)}</b><span>${esc(p.title)}<br><span class="soft">${esc(p.composer)}</span></span></div>`;
+const tlBar = (buttons, text) => html(`<div class="row">${buttons}</div><p>${text}</p>`);
+const tlScore = up => G.who.length === 1 ? '' : ' ' + G.who.map(w => `<span class="soft">${w === up ? `<b>${esc(w.n)}</b>` : esc(w.n)} ${w.s}</span>`).join(' '); // whose turn it is, in bold
 function tlTurn() {
-  const best = Math.max(...G.who.map(w => w.line.length)), solo = G.who.length === 1; scrollTo(0, 0);
-  if (!G.deck.length || (G.t % G.who.length === 0 && best >= 10)) {
-    const win = G.who.filter(w => w.line.length === best); idle();
-    return html(`<div class="stack">${G.who.map(w => `<div class="line">${solo ? '' : `<h2>${esc(w.n)}, ${w.line.length}</h2>`}${w.line.map(tcard).join('')}</div>`).join('')}</div><div class="stack" style="gap:30px"><p class="huge" style="font-weight:500">${best}</p>${solo ? '' : `<h2>${esc(win.map(w => w.n).join(' and '))}</h2>`}${again('timeline')}</div>`);
-  }
-  const w = G.who[G.t % G.who.length], slot = (i, t) => `<button class="slot" data-a="slot" data-i="${i}" aria-label="${esc(t)}">Here</button>`; G.p = G.deck.pop(); split('shut');
-  html(`<div class="line">${w.line.map((p, i) => slot(i, 'Before ' + p.title) + tcard(p)).join('')}${slot(w.line.length, 'After ' + w.line.at(-1).title)}</div><div class="stack">${solo ? '' : `<h1>${esc(w.n)}</h1>`}<p class="soft">${G.deck.length} left. ${solo ? `${w.line.length} placed.` : G.who.map(x => `${esc(x.n)} ${x.line.length}`).join(', ')}</p></div>`);
-  play(G.p, 'random');
+  const solo = G.who.length === 1; G.p = null;
+  if (!G.deck.length) { stop(); orch.playing = false; const best = Math.max(...G.who.map(w => w.s)); return tlBar(again('timeline'), solo ? `<b>${G.who[0].s}/${G.n}</b>` : `<b>${esc(G.who.filter(w => w.s === best).map(w => w.n).join(' and '))}</b>${tlScore()}`); }
+  const p = G.p = G.deck.pop(), w = G.who[G.t % G.who.length]; curtain('house'); orch.bpm = tempoOf(p); orch.enter(G.band.pop());
+  tlBar('<button class="main" data-a="tllock">Lock in</button><button id="pp" data-a="pp">Pause</button><button data-a="spot">Skip ahead</button>', solo ? `<b>${G.t + 1}/${G.n}</b>` : tlScore(w)); play(p, 'random');
 }
-function place(i) {
-  const w = G.who[G.t % G.who.length], p = G.p, y = yearOf(p.year), a = w.line[i - 1], b = w.line[i];
-  const ok = (!a || yearOf(a.year) <= y + slack(p.year) + slack(a.year)) && (!b || yearOf(b.year) >= y - slack(p.year) - slack(b.year));
-  if (ok) w.line.splice(i, 0, p); G.t++; curtain('open'); html(answer(p, `<button class="main" style="align-self:flex-start" data-a="tlnext">Next</button>`, `<p class="${ok ? 'soft' : 'err'}">${ok ? 'Right' : 'Wrong'}</p>`)); scrollTo(0, 0);
+async function tlLock(b) {
+  const g = G, p = g.p, L = g.line, y = yearOf(p.year); if (orch.locked || orch.gap == null) return; orch.locked = true; b.disabled = true;
+  const fits = [...Array(L.length + 1).keys()].filter(i => { const a = L[i - 1], c = L[i]; return (!a || yearOf(a.year) <= y + slack(p.year) + slack(a.year)) && (!c || yearOf(c.year) >= y - slack(p.year) - slack(c.year)); });
+  const ok = fits.includes(orch.gap), to = fits.sort((a, c) => Math.abs(a - orch.gap) - Math.abs(c - orch.gap))[0] ?? L.filter(q => yearOf(q.year) < y).length;
+  if (!ok) { await orch.walkTo(to); if (G !== g) return; }
+  L.splice(orch.gap, 0, p); orch.settle(p.year, p.title, !ok); if (ok) g.who[g.t % g.who.length].s++; g.t++; if (p.unseen && !S.heard[p.id]) { S.heard[p.id] = 1; save(); }
+  tlBar(`<button class="main" data-a="tlnext">${g.deck.length ? 'Next' : 'Finish'}</button><button id="pp" data-a="pp">${playing() ? 'Pause' : 'Play'}</button>`, `<a href="#listen-${esc(p.id)}" target="_blank">${esc(p.title)}</a>, ${esc(p.composer)}${tlScore()}`);
 }
 
 const KEYS = ['q', 'p', 'z', 'm', 'r', 'u', 'c', 'n'];
@@ -364,7 +369,7 @@ const acts = {
   showun: () => { showUn = !showUn; vPieces(); }, export: exportFile,
   era: b => { G.g.era = b.dataset.e; V.querySelectorAll('[data-a=era]').forEach(x => x.setAttribute('aria-pressed', x === b)); },
   mark: b => { const k = b.dataset.k, v = G.m[k] = !G.m[k]; b.setAttribute('aria-pressed', v); b.textContent = `${b.dataset.t} ${v ? '✓' : '✗'}`; }, next, quit: summary,
-  slot: b => place(+b.dataset.i), tlnext: tlTurn, reload: () => route(),
+  tllock: tlLock, tlnext: tlTurn, reload: () => route(),
   buzz: b => buzz(+b.dataset.i), wrong: () => { G.out.push(G.in); G.in = null; pads(); G.out.length < G.who.length ? yt?.playVideo?.() : acts.bzreveal(); },
   bzreveal: () => { const w = G.who[G.in]; curtain('open'); yt?.playVideo?.(); html(answer(G.p, `<div class="stack">${w ? `<p>${esc(w.n)} got</p><div class="row marks">${['Composer', 'Piece', 'Era'].map(k => `<button data-a="pt" aria-pressed="false">${k}</button>`).join('')}</div>` : ''}<div class="row"><button class="main" data-a="bznext">Next</button><button class="text" style="padding:0 14px" data-a="bzend">Finish</button></div></div>`)); scrollTo(0, 0); },
   pt: b => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', v); G.who[G.in].s += v ? 1 : -1; }, bznext: bzTurn, bzend: () => { G.deck = []; bzTurn(); },
@@ -379,7 +384,7 @@ const forms = {
   one: f => { const p = fromForm(f); if (!p) return; if (byId(idOf(p))) { $('#formerr').textContent = 'Already in.'; return; } put(p); save(); vAdd(); $('#formerr').textContent = `${p.title} added.`; },
   paste: () => { const { out, bad } = rowsToPieces(table($('#rows').value, '\t'), $('#pastewhere').value === 'unseen'); $('#pasteout').innerHTML = added(addMany(out), out.length, bad); },
   sheet: pull, guess: f => { Object.assign(G.g, Object.fromEntries(new FormData(f))); marked(); },
-  starttl: () => startTl(getNames().slice(0, 6)), startwild: startWild, startbz: () => { if (!pool().length) return none(); G = { mode: 'buzzer', who: getNames().map(n => ({ n, s: 0 })), deck: pool() }; bzTurn(); }, startbingo: () => { if (!pool().length) return none(); G = { mode: 'bingo', deck: pool(), n: 0 }; bingoTurn(); }
+  starttl: () => startTl(getNames().slice(0, 7)), startwild: startWild, startbz: () => { if (!pool().length) return none(); G = { mode: 'buzzer', who: getNames().map(n => ({ n, s: 0 })), deck: pool() }; bzTurn(); }, startbingo: () => { if (!pool().length) return none(); G = { mode: 'bingo', deck: pool(), n: 0 }; bingoTurn(); }
 };
 document.addEventListener('submit', e => { const f = e.target.closest('[data-f]'); if (f) { e.preventDefault(); forms[f.dataset.f](f); } });
 document.addEventListener('keydown', e => { if (G?.mode === 'buzzer' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) { const i = KEYS.indexOf(e.key.toLowerCase()); if (i >= 0) buzz(i); } });

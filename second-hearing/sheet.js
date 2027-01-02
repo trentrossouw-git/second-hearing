@@ -1,7 +1,7 @@
 'use strict';
 /* Reads a link-shared Google Sheet. Every tab with a Piece column and a Composer column is a list. */
 const SHEET = 'https://docs.google.com/spreadsheets/d/1v2NpimaB8Yh-CG_u9pzzaj57kUOwMh9tOr3DCqPu5Uc/edit'; // everyone who opens the site gets the lists in this sheet
-const HEADS = { piece: 'title', title: 'title', song: 'title', track: 'title', name: 'title', composer: 'composer', artist: 'composer', by: 'composer', year: 'year', era: 'era', week: 'week', lead: 'lead', 'lead instrument': 'lead', instruments: 'inst', 'other instruments': 'inst', wikipedia: 'wiki', start: 'start', end: 'end' };
+const HEADS = { piece: 'title', title: 'title', song: 'title', track: 'title', name: 'title', composer: 'composer', artist: 'composer', by: 'composer', year: 'year', era: 'era', week: 'week', lead: 'lead', 'lead instrument': 'lead', instruments: 'inst', 'other instruments': 'inst', wikipedia: 'wiki', start: 'start', end: 'end', tempo: 'bpm', bpm: 'bpm' };
 let xlsxLib;
 const loadXlsx = () => xlsxLib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/xlsx.mini.min.js'; s.onload = ok; s.onerror = () => { xlsxLib = null; no(new Error('lib')); }; document.head.append(s); });
 const sheetId = u => (String(u).match(/\/d\/([\w-]{20,})/) || [])[1];
@@ -21,7 +21,7 @@ function readBook(buf) {
       const g = k => col[k] === undefined ? '' : text(r, col[k]), title = g('title'), composer = g('composer'); if (!title || !composer) continue;
       let y = null; for (let c = R.s.c; c <= R.e.c && !y; c++) { const x = cell(r, c); for (const t of [text(r, c), x?.l?.Target, x?.f]) if (/youtu\.?be/.test(t || '')) y ||= parseYt(t); } // the link can be in any column
       if (!y) l.missing++;
-      l.pieces.push({ title, composer, year: g('year'), era: ERAS.find(e => plain(e) === plain(g('era')) || plain(e) === plain(g('era') + ' on')) || '', week: +g('week') || 0, yt: y?.yt || '', start: secs(g('start')) || y?.start || 0, end: secs(g('end')), lead: g('lead'), inst: g('inst'), wiki: g('wiki') });
+      l.pieces.push({ title, composer, year: g('year'), era: ERAS.find(e => plain(e) === plain(g('era')) || plain(e) === plain(g('era') + ' on')) || '', week: +g('week') || 0, yt: y?.yt || '', start: secs(g('start')) || y?.start || 0, end: secs(g('end')), lead: g('lead'), inst: g('inst'), wiki: g('wiki'), bpm: +g('bpm') || 0 });
     }
     if (l.pieces.length) lists.push(l);
   });

@@ -1,11 +1,11 @@
-// Autofill only: lead instrument, other instruments, Wikipedia article. Used when you add a matching piece.
+// Autofill only: lead instrument, other instruments, Wikipedia article, and sometimes a tempo. Used when you add a matching piece.
 const REFERENCE = {
-"Bach | Toccata and Fugue in D minor, BWV 565": ["Organ", "", "Toccata and Fugue in D minor, BWV 565"],
-"Vivaldi | The Four Seasons: Spring, mvt 1": ["Violin", "strings, harpsichord", "The Four Seasons (Vivaldi)"],
-"Pachelbel | Canon in D": ["Violins", "three violins, cello, harpsichord or organ", "Pachelbel's Canon"],
-"Handel | Messiah: Hallelujah chorus": ["Choir", "trumpets, timpani, oboes, strings, organ", "Messiah (Handel)"],
-"Mozart | Eine kleine Nachtmusik, mvt 1": ["Strings", "violins, violas, cellos, double basses", "Eine kleine Nachtmusik"],
-"Mozart | Symphony No. 40, mvt 1": ["Violins", "strings, flute, oboes, clarinets, bassoons, horns", "Symphony No. 40 (Mozart)"],
+"Bach | Toccata and Fugue in D minor, BWV 565": ["Organ", "", "Toccata and Fugue in D minor, BWV 565", 72],
+"Vivaldi | The Four Seasons: Spring, mvt 1": ["Violin", "strings, harpsichord", "The Four Seasons (Vivaldi)", 106],
+"Pachelbel | Canon in D": ["Violins", "three violins, cello, harpsichord or organ", "Pachelbel's Canon", 50],
+"Handel | Messiah: Hallelujah chorus": ["Choir", "trumpets, timpani, oboes, strings, organ", "Messiah (Handel)", 99],
+"Mozart | Eine kleine Nachtmusik, mvt 1": ["Strings", "violins, violas, cellos, double basses", "Eine kleine Nachtmusik", 131],
+"Mozart | Symphony No. 40, mvt 1": ["Violins", "strings, flute, oboes, clarinets, bassoons, horns", "Symphony No. 40 (Mozart)", 113],
 "Beethoven | Moonlight Sonata, mvt 1": ["Piano", "", "Piano Sonata No. 14 (Beethoven)"],
 "Beethoven | Symphony No. 5, mvt 1": ["Strings", "woodwind, horns, trumpets, timpani", "Symphony No. 5 (Beethoven)"],
 "Beethoven | Für Elise": ["Piano", "", "Für Elise"],
