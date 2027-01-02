@@ -34,13 +34,20 @@ Never put the key in this folder, because the repository is public. Write it dow
 
 ## 3. Deploy the API
 
+The first deploy has to bring the edit key with it. This asks for the key, and keeps it in a temporary file only while it deploys:
+
 ```bash
 npm run check
-npm run deploy
+printf 'Edit key: '; read -r k; f=$(mktemp); printf 'EDIT_KEY=%s\n' "$k" > "$f"; npx cf deploy --secrets-file "$f"; rm "$f"
+```
+
+Later deploys keep the key, so they are just `npm run deploy`. To change it:
+
+```bash
 npx cf workers secrets update EDIT_KEY --worker second-hearing-api --type secret_text --text 'the key'
 ```
 
-Until `EDIT_KEY` is set, the lists can be read but not changed. An account that has never had a Worker needs a workers.dev subdomain first, which is chosen once under **Workers & Pages** in the dashboard.
+An account that has never had a Worker needs a workers.dev subdomain first, which is chosen once under **Workers & Pages** in the dashboard.
 
 The address looks like `https://second-hearing-api.<subdomain>.workers.dev`. Put it in `.env.pages`, with no slash at the end, and commit that along with the database id. Then check it:
 
