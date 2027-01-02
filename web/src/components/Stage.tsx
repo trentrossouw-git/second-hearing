@@ -36,7 +36,9 @@ export function Stage({ book }: { book: Book | null }) {
 
   return (
     <section id="stage" ref={el} aria-label="Stage" className={curtain} hidden={layout === 'wide'}>
-      <div id="light" className={light && open ? 'on' : undefined} style={{ '--light': lastLight.current } as CSSProperties} />
+      <div id="light" className={light && open ? 'on' : undefined} style={{ '--light': lastLight.current } as CSSProperties}>
+        <div className="specks" />
+      </div>
       <div className="screen" dangerouslySetInnerHTML={SCREEN} />
       <Room />
       <div id="orch" dangerouslySetInnerHTML={ORCHESTRA} />

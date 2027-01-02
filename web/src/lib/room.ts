@@ -2,6 +2,8 @@
    Shapes are drawn on canvases that hold paint rather than colour: red is how light the paint is, green how much sun it gets
    and blue which set of colours it's from (0 wood and plaster, .5 brass, 1 velvet). The shader adds the window, the shadows,
    the colours, and the grain that the sun breaks up into. Everything is placed in a picture 1600 wide and 900 high. */
+import { LIGHT } from './sunlight';
+
 type Ctx = CanvasRenderingContext2D;
 type Pt = readonly [number, number];
 const { sin, cos, max, min, PI, round, hypot } = Math;
@@ -150,12 +152,9 @@ function drawRoom(c: Ctx, t: number, blow: number) {
 
 const VS = 'attribute vec2 p;varying vec2 q;void main(){q=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
 const FS = `precision highp float;varying vec2 q;uniform sampler2D walls,room,shadows;uniform float t,k,grain;uniform vec2 size,off;
-float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
-vec3 five(float v,vec3 a,vec3 b,vec3 c,vec3 d,vec3 e){v=clamp(v,0.,1.)*4.;return v<1.?mix(a,b,v):v<2.?mix(b,c,v-1.):v<3.?mix(c,d,v-2.):mix(d,e,v-3.);}
-vec3 wood(float v){return five(v,vec3(.085,.022,.030),vec3(.290,.085,.070),vec3(.600,.300,.185),vec3(.855,.620,.430),vec3(.975,.890,.760));}
+${LIGHT}
 vec3 brass(float v){return five(v,vec3(.090,.025,.022),vec3(.380,.150,.060),vec3(.720,.390,.130),vec3(.930,.660,.300),vec3(1.,.900,.640));}
 vec3 velvet(float v){return five(v,vec3(.095,.014,.028),vec3(.330,.035,.060),vec3(.620,.090,.115),vec3(.830,.250,.200),vec3(.960,.600,.480));}
-float leaf(vec2 p,vec2 c,float a,float s){p-=c;float u=cos(a)*p.x+sin(a)*p.y,v=-sin(a)*p.x+cos(a)*p.y;u/=s;v/=s*.42*(1.-.35*u);return smoothstep(1.25,.75,length(vec2(u,v)));}
 // The window's light, folded where the wall meets the floor.
 float window(vec2 p){
   float d=max(p.y-${WALL}.,0.);vec2 w=vec2(p.x-.30*min(p.y,${WALL}.)+1.15*d,min(p.y,${WALL}.)+1.15*d)-vec2(455.,30.);w.y-=.10*w.x;
@@ -163,14 +162,7 @@ float window(vec2 p){
   float on=smoothstep(.5-.030-e,.5-.030+e*.2,f.x);on=max(on,smoothstep(.5-.024-e,.5-.024+e*.2,f.y));
   on=(1.-on)*step(0.,s.x)*step(s.x,3.)*step(0.,s.y)*step(s.y,4.);
   if(on<.01)return 0.;
-  float sway=sin(t*.55)*9.+sin(t*.91+1.)*5.,leaves=0.;
-  // two sprigs, with a leaf to either side of each stem in turn
-  for(int j=0;j<2;j++){float J=float(j);vec2 from=J<.5?vec2(650.,40.):vec2(640.,300.),way=J<.5?normalize(vec2(-1.,.40)):normalize(vec2(-1.,.16));way+=vec2(-way.y,way.x)*.0035*sway;
-    vec2 r=w-from,g=vec2(dot(r,way),dot(r,vec2(-way.y,way.x)));float len=J<.5?440.:270.;g.y-=.0005*g.x*g.x;
-    leaves=max(leaves,smoothstep(3.6,1.2,abs(g.y))*step(0.,g.x)*step(g.x,len));
-    for(int i=0;i<13;i++){float n=float(i),h=hash(vec2(n,3.+J)),side=mod(n,2.)*2.-1.,x=18.+n*34.;if(x>len)break;
-      float a=side*(.62+.3*h)+.13*sin(t*(.8+h)+n*2.);if(x+34.>len)a*=.1;float s=27.+13.*h;
-      leaves=max(leaves,leaf(g,vec2(x,0.)+vec2(cos(a),sin(a))*s*.95,a,s));}}
+  float leaves=sprigs(w,t);
   return on*(1.-.92*leaves);}
 void main(){
   vec2 px=q*size,p=(px-off)/k;

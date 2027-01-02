@@ -1,15 +1,19 @@
 import redLeft from '../assets/img/red-l.webp';
 import redRight from '../assets/img/red-r.webp';
+import { LIGHT, SUN } from './sunlight';
+import { sunTime } from './wall';
 
 const SWAY = 1, SPEED = 1; // turn these up or down to taste
 
-interface Half { el: HTMLElement; cv: HTMLCanvasElement; gl: WebGLRenderingContext; u: Record<'t' | 'loose' | 'size', WebGLUniformLocation | null> }
+interface Half { el: HTMLElement; cv: HTMLCanvasElement; gl: WebGLRenderingContext; u: Record<'t' | 'loose' | 'size' | 'box' | 'page' | 'day', WebGLUniformLocation | null> }
 
 /** Makes the curtain sway. Without WebGL the still pictures in index.css show instead. */
 export function startCurtain(stage: HTMLElement): void {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const VS = 'attribute vec2 p;varying vec2 q;void main(){q=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
-  const FS = `precision highp float;varying vec2 q;uniform sampler2D tex;uniform float t,side,loose,sway;uniform vec2 size;
+  const FS = `precision highp float;varying vec2 q;uniform sampler2D tex;uniform float t,side,loose,sway;uniform vec2 size,page;uniform vec4 box;uniform float day;
+  ${LIGHT}
+  ${SUN}
   void main(){
     float u=(q.x+side)*.5,v=q.y,w=pow(v,1.35)*sway;            // u runs across both halves
     float a=u*15.+t*.62+v*1.9,b=u*27.-t*.43+v*3.1,c=u*6.-t*.27;
@@ -24,6 +28,10 @@ export function startCurtain(stage: HTMLElement): void {
     col*=1.09-.58*d*d*1.7;                                      // soft pool of light
     col*=mix(.60,1.,smoothstep(0.,.13,v));                      // shadow under the rail
     col*=mix(.55,1.,smoothstep(0.,.035,in_-edge));              // the edge curls away
+    // the sun off the wall, bent by the folds and breaking up at its edges
+    vec2 px=box.xy+vec2(q.x,q.y)*box.zw;px.x+=9.*move+5.*slope;vec2 cell=floor(q*size/max(1.,size.x/box.z*1.35));float n=.62*hash(cell)+.38*hash(floor(cell/1.9)+77.);
+    float l=sun(px,page,day);l=smoothstep(n-.2,n+.2,mix(-.2,1.2,l));
+    col*=mix(vec3(.78,.72,.72),vec3(1.04,1.02,.98),l);col+=vec3(.060,.040,.022)*l;
     float k=clamp((in_-edge)*size.x+.5,0.,1.);gl_FragColor=vec4(col*k,k);
   }`;
   const halves: Half[] = [];
@@ -40,7 +48,7 @@ export function startCurtain(stage: HTMLElement): void {
         gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
         for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
       } catch { return; }
-      const at = (n: string) => gl.getUniformLocation(pr, n), h: Half = { el, cv, gl, u: { t: at('t'), loose: at('loose'), size: at('size') } };
+      const at = (n: string) => gl.getUniformLocation(pr, n), h: Half = { el, cv, gl, u: { t: at('t'), loose: at('loose'), size: at('size'), box: at('box'), page: at('page'), day: at('day') } };
       gl.uniform1f(at('side'), side); gl.uniform1f(at('sway'), SWAY);
       cv.addEventListener('webglcontextlost', () => { el.classList.remove('live'); cv.remove(); halves.splice(halves.indexOf(h), 1); });
       halves.push(h); draw(h); el.append(cv); el.classList.add('live');
@@ -50,7 +58,8 @@ export function startCurtain(stage: HTMLElement): void {
   function draw({ el, cv, gl, u }: Half) {
     const r = Math.min(devicePixelRatio || 1, 1.5), W = Math.round(el.clientWidth * r), H = Math.round(el.clientHeight * r); if (!W || !H) return;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H); }
-    gl.uniform1f(u.t, time); gl.uniform1f(u.loose, loose); gl.uniform2f(u.size, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1f(u.t, time); gl.uniform1f(u.loose, loose); gl.uniform2f(u.size, W, H);
+    const b = el.getBoundingClientRect(); gl.uniform4f(u.box, b.left, b.top, b.width, b.height); gl.uniform2f(u.page, innerWidth, innerHeight); gl.uniform1f(u.day, calm.matches ? 3 : sunTime(performance.now())); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function tick(now: number) {
     requestAnimationFrame(tick); const dt = now - last; if (dt < 30) return; last = now;
