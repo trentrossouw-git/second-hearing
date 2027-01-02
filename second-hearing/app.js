@@ -12,20 +12,35 @@ const shuffle = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Ma
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const secs = s => { s = String(s ?? '').trim(); if (!s) return 0; if (/h|m|s/.test(s)) { const g = u => +(s.match(new RegExp('(\\d+)' + u)) || [])[1] || 0; return g('h') * 3600 + g('m') * 60 + g('s'); } return s.split(':').reduce((a, b) => a * 60 + (+b || 0), 0); };
 
-let S = { pieces: {}, notes: [], gone: {}, log: [], heard: {}, sheet: '', names: [], card: null };
+let S = { pieces: {}, notes: [], gone: {}, log: [], heard: {}, sheet: '', lists: [], off: {}, names: [], card: null };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 let saveFailed = false;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch { saveFailed = true; } };
 
+// a connected sheet, otherwise the copy in lists.js that everyone gets
+const theLists = () => S.sheet && S.lists.length ? S.lists : typeof LISTS === 'undefined' ? [] : LISTS;
 // pieces.js and this browser's edits, newest wins
 function all() {
   const m = {};
   for (const p of PIECES) m[idOf(p)] = { ...p, id: idOf(p) };
   for (const [id, p] of Object.entries(S.pieces)) if (!m[id] || (p.at || 0) >= (m[id].at || 0)) m[id] = { ...p, id };
-  return Object.values(m).filter(p => !(S.gone[p.id] >= (p.at || 0)));
+  for (const id in m) if (S.gone[id] >= (m[id].at || 0)) delete m[id];
+  for (const p of Object.values(m)) p.lists = [p.unseen ? 'Wildcards' : 'Plan'];
+  // sheet rows with a recording; what the sheet says wins. A Week puts a piece on the plan, otherwise the tab is its list
+  for (const l of theLists()) for (const q of l.pieces) {
+    const id = idOf(q), old = m[id]; if (!q.yt && !old?.yt) continue;
+    const p = m[id] = { ...old, id, sheet: true, lists: old?.lists || [] };
+    for (const k in q) if (q[k] && !(k === 'week' && old?.week)) p[k] = q[k]; else p[k] ??= q[k];
+    if (q.yt) { p.start = q.start; p.end = q.end; }
+    if (p.week) delete p.unseen; else { p.unseen = true; delete p.week; }
+    const name = q.week ? 'Plan' : l.tab; p.lists = [...new Set([...p.lists.filter(x => x !== 'Wildcards' || old?.sheet), name])];
+  }
+  return Object.values(m).map(p => p.sheet ? enrich(p) : p);
 }
+const listNames = () => { const n = [...new Set(all().filter(p => p.yt).flatMap(p => p.lists))]; return n.sort((a, b) => (b === 'Plan') - (a === 'Plan')); };
+const local = ({ id, lists, sheet, ...p }) => p; // drop what the sheet added
 const byId = id => all().find(p => p.id === id);
-const put = p => { const q = { ...p, at: Date.now() }; delete q.id; S.pieces[p.id || idOf(p)] = q; };
+const put = p => { const q = { ...local(p), at: Date.now() }; S.pieces[p.id || idOf(p)] = q; };
 function notesFor(id) {
   const m = {};
   for (const n of [...NOTES, ...S.notes]) if (n.piece === id && !S.gone['n' + n.at]) m[n.at] = n;
@@ -158,14 +173,14 @@ let showUn = false, from = 'home'; // from: where Back goes
 const score = id => { const l = S.log.filter(x => x.id === id); return l.length ? `${l.filter(x => x.ok).length}/${l.length}` : ''; };
 function pieceRow(p) {
   const hid = p.unseen && !met(p) && !showUn, id = esc(p.id);
-  return `<div class="piece"><span class="what">${hid ? '<span class="soft">Hidden</span>' : p.yt ? `<a href="#listen-${id}">${esc(p.title)}</a>` : esc(p.title)}</span><span class="soft">${hid ? '' : esc(p.composer)}</span><span class="soft">${hid ? '' : score(p.id) || esc(p.year)}</span><button class="text" data-a="edit" data-id="${id}">Edit</button>
+  return `<div class="piece"><span class="what">${hid ? '<span class="soft">Hidden</span>' : p.yt ? `<a href="#listen-${id}">${esc(p.title)}</a>` : esc(p.title)}</span><span class="soft">${hid ? '' : esc(p.composer)}</span><span class="soft">${hid ? '' : score(p.id) || esc(p.year)}</span>${p.sheet && !S.sheet ? '<span></span>' : p.sheet ? `<a class="soft" href="${esc(sheetUrl())}" target="_blank" rel="noopener">Sheet</a>` : `<button class="text" data-a="edit" data-id="${id}">Edit</button>`}
   ${p.yt ? '' : `<form data-f="link" data-id="${id}"><input aria-label="YouTube link for ${hid ? 'hidden piece' : esc(p.title)}" placeholder="YouTube link"><button>Save</button><a class="pill" href="${esc(findUrl(p))}" target="_blank" rel="noopener">Search</a></form>`}</div>`;
 }
 function vPieces() {
   wide(); const pl = planned(), un = unseen(), ws = [...new Set(pl.map(p => p.week))].sort((a, b) => b - a);
-  html(`<div class="row" style="justify-content:space-between"><h1>Pieces</h1><div class="row"><a class="pill" href="#add">Add</a><button data-a="export">Download pieces.js</button></div></div>${saveFailed ? '<p class="err gap">This browser isn’t saving changes.</p>' : ''}
+  html(`<div class="row" style="justify-content:space-between"><h1>Pieces</h1><div class="row"><a class="pill" href="#add">Add</a><button data-a="export">Download pieces.js</button>${S.sheet ? '<button data-a="refresh">Update from sheet</button><button data-a="exportlists">Download lists.js</button>' : ''}</div></div>${saveFailed ? '<p class="err gap">This browser isn’t saving changes.</p>' : ''}
   ${ws.map(w => `<section class="week"><div class="head"><h2>Week ${w}</h2><span class="soft">${weekDates(w)}</span>${ready(pl).some(p => p.week === w) ? `<a class="pill" href="#test-${w}">Test</a>` : ''}</div>${pl.filter(p => p.week === w).map(pieceRow).join('')}</section>`).join('')}
-  ${un.length ? `<section class="week"><div class="head"><h2>Wildcards</h2><span class="soft">${un.length}</span><button data-a="showun">${showUn ? 'Hide' : 'Show'}</button></div>${un.map(pieceRow).join('')}</section>` : ''}`);
+  ${[...new Set(un.flatMap(p => p.lists))].map(n => { const l = un.filter(p => p.lists.includes(n)); return `<section class="week"><div class="head"><h2>${esc(n)}</h2><span class="soft">${l.length}</span>${l.some(p => !met(p)) ? `<button data-a="showun">${showUn ? 'Hide' : 'Show'}</button>` : ''}${ready(l).length ? `<a class="pill" href="#list-${esc(encodeURIComponent(n))}">Test</a>` : ''}</div>${l.map(pieceRow).join('')}</section>`; }).join('')}`);
 }
 function vListen(id) { const p = byId(id); if (!p?.yt) { location.hash = 'pieces'; return; } G = { mode: 'listen', p }; split('open'); html(answer(p, '', `<a class="soft" style="align-self:flex-start" href="#${from}">← Back</a>`)); play(p); }
 function vEdit(id) { wide(); html(`<h1>Edit</h1><form data-f="edit" data-id="${esc(id)}" class="gap">${fields(byId(id))}<div class="row gap"><button class="main">Save</button><button type="button" data-a="topieces">Cancel</button><button type="button" class="text" data-a="del" data-id="${esc(id)}">Delete</button></div></form>`); scrollTo(0, 0); }
@@ -187,8 +202,8 @@ function fromForm(f, old = {}) {
 /* ---------- adding ---------- */
 const nextWeek = () => Math.max(0, ...planned().map(p => p.week || 0)) + 1;
 function vAdd() {
-  wide(); html(`<h1>Add</h1><div class="two gap" style="gap:44px 60px"><form data-f="paste" class="stack"><h2>Paste rows</h2><p class="soft">From the Pieces tab, Week to Era.</p><label>Rows<textarea id="rows" rows="5" required></textarea></label><label>List<select id="pastewhere"><option value="plan">Plan</option><option value="unseen">Wildcards</option></select></label><button class="main">Add</button><p id="pasteout" role="status"></p></form>
-  <form data-f="sheet" class="stack"><h2>From the sheet</h2><p class="soft">The sheet has to be shared by link.</p><label>Link to the Pieces tab<input id="sheet" required value="${esc(S.sheet)}"></label><label>Week<input id="sheetweek" type="number" min="1" max="53" value="${nextWeek()}"></label><button class="main">Get</button><p id="sheetout" role="status"></p></form></div>
+  wide(); html(`<h1>Add</h1><div class="two gap" style="gap:44px 60px"><form data-f="sheet" class="stack"><h2>Google Sheet</h2><p class="soft">Every tab is a list. Share the sheet so anyone with the link can view.</p><label>Link<input id="sheet" required value="${esc(S.sheet)}"></label><div class="row"><button class="main">${S.sheet ? 'Update' : 'Connect'}</button><button type="button" data-a="heads">Copy column names</button>${S.sheet ? '<button type="button" class="text" style="padding:0 14px" data-a="unlink">Disconnect</button>' : ''}</div><p id="sheetout" role="status">${S.lists.length ? sheetSays() : ''}</p></form>
+  <form data-f="paste" class="stack"><h2>Paste rows</h2><p class="soft">From the Pieces tab, Week to Era.</p><label>Rows<textarea id="rows" rows="5" required></textarea></label><label>List<select id="pastewhere"><option value="plan">Plan</option><option value="unseen">Wildcards</option></select></label><button class="main">Add</button><p id="pasteout" role="status"></p></form></div>
   <section class="big"><h2>One piece</h2><form data-f="one" class="gap">${fields()}<button class="main gap">Add</button></form></section>`);
 }
 function table(text, sep) { // CSV or TSV with quotes
@@ -215,22 +230,21 @@ function rowsToPieces(rows, unseenPile) {
 function addMany(l) { let n = 0; for (const p of l) { if (byId(idOf(p))) continue; put(p); n++; } save(); return n; }
 const added = (n, l, bad) => `${n} added${l - n ? `, ${l - n} already in` : ''}${bad ? `, ${bad} skipped` : ''}. ${n ? '<a href="#pieces" style="color:var(--red)">Add recordings</a>' : ''}`;
 async function pull() {
-  const url = $('#sheet').value, w = +$('#sheetweek').value, id = (url.match(/\/d\/([\w-]{20,})/) || [])[1], gid = (url.match(/gid=(\d+)/) || [])[1] || 0, o = $('#sheetout');
-  if (!id) { o.textContent = 'Not a Google Sheets link.'; return; }
-  S.sheet = url; save(); o.textContent = 'Fetching…';
-  for (const path of [`export?format=csv&gid=${gid}`, `gviz/tq?tqx=out:csv&gid=${gid}`]) try {
-    const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/${path}`), t = await r.text();
-    if (!r.ok || /^\s*</.test(t)) continue;
-    const { out } = rowsToPieces(table(t, ',')), l = out.filter(p => p.week === w);
-    o.innerHTML = l.length ? added(addMany(l), l.length, 0) : `No rows for week ${w} on that tab. Use the link from the Pieces tab.`; return;
-  } catch {}
-  o.textContent = 'Couldn’t read the sheet. Check it’s shared by link, or paste the rows instead.';
+  const o = $('#sheetout'), url = $('#sheet').value.trim(); if (!sheetId(url)) { o.textContent = 'Not a Google Sheets link.'; return; }
+  if (sheetId(url) !== sheetId(S.sheet)) S.lists = []; S.sheet = url; save(); o.textContent = 'Reading...';
+  try { await syncSheet(); o.innerHTML = sheetSays(); $('[data-f=sheet] .main').textContent = 'Update'; } catch { o.textContent = 'Couldn’t read it. Share the sheet so anyone with the link can view.'; }
 }
+const sheetSays = () => !S.lists.length ? 'No lists found. Each tab needs Piece and Composer columns.' : S.lists.map(l => `${esc(l.tab)}: ${l.pieces.length - l.missing}${l.missing ? ` <span class="soft">(${l.missing} without a link)</span>` : ''}`).join('<br>');
 function exportFile() {
-  const ps = all().map(({ id, ...p }) => JSON.stringify(p)).join(',\n'), ids = new Set(all().map(p => p.id));
+  const ps = all().filter(p => !p.sheet || S.pieces[p.id] || PIECES.some(q => idOf(q) === p.id)).map(p => JSON.stringify(local(p))).join(',\n'), ids = new Set(all().map(p => p.id));
   const ns = [...ids].flatMap(notesFor).map(n => JSON.stringify(n)).join(',\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`// Your pieces and notes. The site's "Download pieces.js" button writes this file for you.\nconst PIECES = [\n${ps}\n];\nconst NOTES = [\n${ns}\n];\n`], { type: 'text/javascript' }));
-  a.download = 'pieces.js'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+  give('pieces.js', `// Your pieces and notes. The site's "Download pieces.js" button writes this file for you.\nconst PIECES = [\n${ps}\n];\nconst NOTES = [\n${ns}\n];\n`);
+}
+function give(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
+async function exportLists(b) { // a copy of the sheet's lists, without the sheet's link
+  const t = b.textContent; b.textContent = 'Reading...';
+  try { await syncSheet(); if (!S.lists.length) throw 0; } catch { b.textContent = 'Couldn’t read the sheet'; return; }
+  give('lists.js', `// A copy of the lists in the sheet. "Download lists.js" on the Pieces page writes this file.\nconst LISTS = [\n${S.lists.map(l => `{"tab": ${JSON.stringify(l.tab)}, "missing": ${l.missing}, "pieces": [\n${l.pieces.map(p => JSON.stringify(p)).join(',\n')}\n]}`).join(',\n')}\n];\n`); b.textContent = t;
 }
 
 /* ---------- test ---------- */
@@ -249,23 +263,29 @@ function vTest(w) {
   round('test', [...shuffle(pl.filter(p => p.week === week)), ...older(pl.filter(p => p.week < week), 10)]);
 }
 function vUnseen() {
-  const l = shuffle(ready(unseen())), n = p => S.log.filter(x => x.id === p.id).length * 2 + (S.heard[p.id] ? 1 : 0);
+  const l = ready(unseen());
   if (!l.length) { idle(); return html('<h1 class="huge" style="font-size:clamp(64px,7vw,104px)">Wildcard</h1><div class="stack"><p>Add pieces that aren’t on your plan. Names stay hidden until you hear them.</p><a class="pill main" href="#add">Add</a></div>'); }
-  round('unseen', l.sort((a, b) => n(a) - n(b)).slice(0, 10));
+  idle(); setup('Wildcard', 'Pieces that aren’t on your plan. Up to 10 a round.', 'startwild', null, listNames().filter(n => l.some(p => p.lists.includes(n)) && n !== 'Plan'));
+}
+const fresh = p => S.log.filter(x => x.id === p.id).length * 2 + (S.heard[p.id] ? 1 : 0); // least heard first
+function startWild() { const l = pool(p => p.unseen).sort((a, b) => fresh(a) - fresh(b)).slice(0, 10); if (!l.length) return none(); round('unseen', l); }
+const none = () => { $('#setuperr').textContent = 'Pick a list.'; };
+function vList(n) {
+  const l = shuffle(ready(all()).filter(p => p.lists.includes(n))).sort((a, b) => fresh(a) - fresh(b)).slice(0, 10); if (!l.length) { location.hash = 'pieces'; return; } round('test', l);
 }
 function round(mode, deck) { G = { mode, deck, i: 0, res: [] }; ask(); }
 function ask() {
   const p = G.deck[G.i], un = G.mode === 'unseen', f = (n, t) => `<label>${t}<input name="${n}" autocomplete="off"></label>`; G.p = p; G.g = {}; split('shut');
-  html(`<form data-f="guess" id="guess" class="stack">${un ? '' : f('piece', 'Piece')}${f('composer', 'Composer')}${un ? f('lead', 'Instruments, main one first') + f('why', 'Two clues') : ''}<div class="row" role="group" aria-label="Era">${ERAS.map(e => `<button type="button" data-a="era" data-e="${e}" aria-pressed="false">${e.replace(' on', '')}</button>`).join('')}</div></form>
+  html(`<form data-f="guess" id="guess" class="stack">${un ? '' : f('piece', 'Piece')}${f('composer', 'Composer')}${un ? f('lead', 'Instruments, main one first') + f('why', 'Two clues') : ''}${!p.era ? '' : `<div class="row" role="group" aria-label="Era">${ERAS.map(e => `<button type="button" data-a="era" data-e="${e}" aria-pressed="false">${e.replace(' on', '')}</button>`).join('')}</div>`}</form>
   <div class="stack" style="gap:34px"><p class="huge" style="font-weight:500">${G.i + 1}<span>/${G.deck.length}</span></p><div class="row"><button class="main" form="guess">Open</button><button class="text" style="padding:0 14px" data-a="quit">Stop</button></div></div>`);
   play(p, 'random'); if (innerWidth > 900) V.querySelector('input').focus({ preventScroll: true });
 }
 function marked() {
   const p = G.p, g = G.g, un = G.mode === 'unseen';
-  G.m = { piece: un ? null : okPiece(g.piece, p), composer: okComposer(g.composer, p), era: okEra(g.era, p), lead: un ? okLead(g.lead, p) : null };
+  G.m = { piece: un ? null : okPiece(g.piece, p), composer: okComposer(g.composer, p), era: p.era ? okEra(g.era, p) : null, lead: un ? okLead(g.lead, p) : null };
   const b = (k, t, v) => `<button data-a="mark" data-k="${k}" data-t="${t}" aria-pressed="${G.m[k]}" title="You said: ${esc(v || 'nothing')}">${t} ${G.m[k] ? '✓' : '✗'}</button>`;
   curtain('open');
-  html(answer(p, `<div class="stack"><div class="row marks">${un ? '' : b('piece', 'Piece', g.piece)}${b('composer', 'Composer', g.composer)}${b('era', 'Era', g.era)}${un ? b('lead', 'Lead', g.lead) : ''}</div><button class="main" data-a="next">${G.i + 1 < G.deck.length ? 'Next' : 'Finish'}</button></div>`)); scrollTo(0, 0);
+  html(answer(p, `<div class="stack"><div class="row marks">${un ? '' : b('piece', 'Piece', g.piece)}${b('composer', 'Composer', g.composer)}${p.era ? b('era', 'Era', g.era) : ''}${un ? b('lead', 'Lead', g.lead) : ''}</div><button class="main" data-a="next">${G.i + 1 < G.deck.length ? 'Next' : 'Finish'}</button></div>`)); scrollTo(0, 0);
 }
 function next() {
   const { p, g, m } = G, ok = G.mode === 'unseen' ? m.composer : m.piece && m.composer;
@@ -283,14 +303,16 @@ function summary() {
 
 /* ---------- games ---------- */
 function vGames() { idle(); html('<div></div><div class="games"><a href="#timeline">Timeline</a><a href="#buzzer">Buzzer</a><a href="#bingo">Bingo</a><a href="#wildcard">Wildcard</a></div>'); }
-const pool = () => shuffle(ready(all())); // plan and wildcards
-const setup = (name, how, f, d) => html(`<form data-f="${f}" id="setup" class="stack"><p>${how}</p>${d ? `<label>Players<input id="players" value="${esc((S.names.length >= d.length ? S.names : d).join(', '))}"></label>` : ''}<p class="err" id="setuperr" role="alert"></p></form><div class="stack" style="gap:30px"><h1 class="huge" style="font-size:clamp(64px,7vw,104px)">${name}</h1><button class="main" form="setup">Start</button></div>`);
+const picked = p => p.lists.some(n => !S.off[n]);
+const pool = (f = () => true) => shuffle(ready(all()).filter(p => f(p) && picked(p))); // from the lists switched on
+const pills = names => names.length < 2 ? '' : `<div><p class="soft" style="margin-bottom:8px">Lists</p><div class="row" role="group" aria-label="Lists">${names.map(n => `<button type="button" data-a="list" data-n="${esc(n)}" aria-pressed="${!S.off[n]}">${esc(n)}</button>`).join('')}</div></div>`;
+const setup = (name, how, f, d, names = listNames()) => html(`<form data-f="${f}" id="setup" class="stack"><p>${how}</p>${d ? `<label>Players<input id="players" value="${esc((S.names.length >= d.length ? S.names : d).join(', '))}"></label>` : ''}${pills(names)}<p class="err" id="setuperr" role="alert"></p></form><div class="stack" style="gap:30px"><h1 class="huge" style="font-size:clamp(64px,7vw,104px)">${name}</h1><button class="main" form="setup">Start</button></div>`);
 const getNames = () => { S.names = $('#players').value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 8); save(); return S.names.length ? S.names : ['Me']; };
 const again = h => `<a class="pill main" href="#${h}" data-a="reload">Again</a>`;
 
-function vTimeline() { if (pool().filter(p => yearOf(p.year)).length < 2) return empty(); idle(); setup('Timeline', 'Put each piece in year order. First to 10.', 'starttl', ['Me']); }
+function vTimeline() { if (ready(all()).filter(p => yearOf(p.year)).length < 2) return empty(); idle(); setup('Timeline', 'Put each piece in year order. First to 10.', 'starttl', ['Me']); }
 function startTl(ns) {
-  const d = pool().filter(p => yearOf(p.year)); if (d.length < ns.length + 1) { $('#setuperr').textContent = `Needs ${ns.length + 1} pieces.`; return; }
+  const d = pool().filter(p => yearOf(p.year)); if (d.length < ns.length + 1) { $('#setuperr').textContent = `Needs ${ns.length + 1} pieces with years. Pick more lists.`; return; }
   G = { mode: 'timeline', who: ns.map(n => ({ n, line: [d.pop()] })), deck: d, t: 0 }; tlTurn();
 }
 const tcard = p => `<div class="tcard"><b>${esc(p.year)}</b><span>${esc(p.title)}<br><span class="soft">${esc(p.composer)}</span></span></div>`;
@@ -311,7 +333,7 @@ function place(i) {
 }
 
 const KEYS = ['q', 'p', 'z', 'm', 'r', 'u', 'c', 'n'];
-function vBuzzer() { if (!pool().length) return empty(); idle(); setup('Buzzer', 'Buzz, answer out loud, then open.', 'startbz', ['Player 1', 'Player 2']); }
+function vBuzzer() { if (!ready(all()).length) return empty(); idle(); setup('Buzzer', 'Buzz, answer out loud, then open.', 'startbz', ['Player 1', 'Player 2']); }
 function bzTurn() {
   scrollTo(0, 0); if (!G.deck.length) { idle(); return html(`<div class="short">${[...G.who].sort((a, b) => b.s - a.s).map(w => `<div class="piece"><span class="what">${esc(w.n)}</span><span class="what">${w.s}</span></div>`).join('')}</div>${again('buzzer').replace('class="', 'style="align-self:flex-start" class="')}`); }
   G.p = G.deck.pop(); G.out = []; G.in = null; split('shut'); play(G.p, 'random'); pads();
@@ -324,7 +346,7 @@ function buzz(i) { if (G?.mode !== 'buzzer' || G.in != null || G.out.includes(i)
 
 const CATS = ['Composer', 'Era', 'Piece', 'Year within 20', 'Lead instrument'];
 function vBingo() {
-  if (!pool().length) return empty(); idle(); const url = location.href.split('#')[0] + '#card';
+  if (!ready(all()).length) return empty(); idle(); const url = location.href.split('#')[0] + '#card';
   setup('Bingo', 'Scan the QR code to create a bingo card.<br>If you correctly identify a square, you get to mark it off.<br>You can only mark off one square per piece, and first to five in a row wins!', 'startbingo'); $('#setup').insertAdjacentHTML('beforeend', `<div id="qr"></div><a class="soft" style="overflow-wrap:anywhere" href="#card" target="_blank">${esc(url)}</a>`);
   const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.onload = () => { const q = qrcode(0, 'M'); q.addData(url); q.make(); if ($('#qr')) $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0 }); }; document.head.append(s);
 }
@@ -342,7 +364,11 @@ const acts = {
   seek: b => { yt?.seekTo?.(+b.dataset.t, true); yt?.playVideo?.(); },
   delnote: b => { S.gone['n' + b.dataset.n] = 1; S.notes = S.notes.filter(n => n.at != b.dataset.n); save(); $('#notes').innerHTML = noteList(G.p); },
   edit: b => vEdit(b.dataset.id), topieces: vPieces, del: b => { if (confirm('Delete this piece?')) { S.gone[b.dataset.id] = Date.now(); delete S.pieces[b.dataset.id]; save(); vPieces(); } },
-  showun: () => { showUn = !showUn; vPieces(); }, export: exportFile,
+  list: b => { const n = b.dataset.n; S.off[n] ? delete S.off[n] : S.off[n] = 1; save(); b.setAttribute('aria-pressed', !S.off[n]); $('#setuperr').textContent = ''; },
+  heads: async b => { try { await navigator.clipboard.writeText('Piece\tComposer\tYear\tEra\tYouTube'); b.textContent = 'Copied'; } catch { b.textContent = 'Piece, Composer, Year, Era, YouTube'; } },
+  unlink: () => { S.sheet = ''; S.lists = []; save(); vAdd(); },
+  refresh: async b => { b.textContent = 'Updating...'; try { await syncSheet(); vPieces(); } catch { b.textContent = 'Couldn’t read the sheet'; } },
+  showun: () => { showUn = !showUn; vPieces(); }, export: exportFile, exportlists: exportLists,
   era: b => { G.g.era = b.dataset.e; V.querySelectorAll('[data-a=era]').forEach(x => x.setAttribute('aria-pressed', x === b)); },
   mark: b => { const k = b.dataset.k, v = G.m[k] = !G.m[k]; b.setAttribute('aria-pressed', v); b.textContent = `${b.dataset.t} ${v ? '✓' : '✗'}`; }, next, quit: summary,
   tsv: async b => { try { await navigator.clipboard.writeText(G.tsv); b.textContent = 'Copied'; } catch { b.parentNode.insertAdjacentHTML('beforebegin', `<pre>${esc(G.tsv)}</pre>`); } },
@@ -361,7 +387,7 @@ const forms = {
   one: f => { const p = fromForm(f); if (!p) return; if (byId(idOf(p))) { $('#formerr').textContent = 'Already in.'; return; } put(p); save(); vAdd(); $('#formerr').textContent = `${p.title} added.`; },
   paste: () => { const { out, bad } = rowsToPieces(table($('#rows').value, '\t'), $('#pastewhere').value === 'unseen'); $('#pasteout').innerHTML = added(addMany(out), out.length, bad); },
   sheet: pull, guess: f => { Object.assign(G.g, Object.fromEntries(new FormData(f))); marked(); },
-  starttl: () => startTl(getNames().slice(0, 6)), startbz: () => { G = { mode: 'buzzer', who: getNames().map(n => ({ n, s: 0 })), deck: pool() }; bzTurn(); }, startbingo: () => { G = { mode: 'bingo', deck: pool(), n: 0 }; bingoTurn(); }
+  starttl: () => startTl(getNames().slice(0, 6)), startwild: startWild, startbz: () => { if (!pool().length) return none(); G = { mode: 'buzzer', who: getNames().map(n => ({ n, s: 0 })), deck: pool() }; bzTurn(); }, startbingo: () => { if (!pool().length) return none(); G = { mode: 'bingo', deck: pool(), n: 0 }; bingoTurn(); }
 };
 document.addEventListener('submit', e => { const f = e.target.closest('[data-f]'); if (f) { e.preventDefault(); forms[f.dataset.f](f); } });
 document.addEventListener('keydown', e => { if (G?.mode === 'buzzer' && !e.repeat && !/INPUT|TEXTAREA/.test(e.target.tagName)) { const i = KEYS.indexOf(e.key.toLowerCase()); if (i >= 0) buzz(i); } });
@@ -371,6 +397,8 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home'; stop(); G = null; lastT = 0; scrollTo(0, 0);
   const tab = /^(timeline|buzzer|bingo|wildcard)$/.test(h) ? 'games' : h; document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + tab));
   if (h === 'home' || h === 'pieces') from = h; else if (!h.startsWith('listen-')) from = 'home';
-  if (h.startsWith('listen-')) return vListen(h.slice(7)); if (/^test/.test(h)) return vTest(+h.split('-')[1]); (routes[h] || vHome)();
+  if (h.startsWith('listen-')) return vListen(h.slice(7)); if (h.startsWith('list-')) return vList(h.slice(5)); if (/^test/.test(h)) return vTest(+h.split('-')[1]); (routes[h] || vHome)();
 }
 addEventListener('hashchange', route); route();
+// quietly pick up sheet changes, without disturbing a round or a form
+if (S.sheet) syncSheet().then(changed => { const h = location.hash.slice(1) || 'home'; if (changed && (h === 'home' || h === 'pieces') && !V.querySelector('form :focus,form[data-f=edit]')) route(); }).catch(() => {});

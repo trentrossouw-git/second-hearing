@@ -55,7 +55,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--red);box-sh
 
 /* pages */
 .week{margin-top:54px}.week>.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-bottom:14px}.week .head .soft{flex:1}
-.piece{display:grid;grid-template-columns:minmax(0,1fr) 190px 110px auto;gap:4px 20px;align-items:center;border-top:1px solid var(--line);padding:11px 0;min-height:66px}
+.piece{display:grid;grid-template-columns:minmax(0,1fr) 190px 110px 46px;gap:4px 20px;align-items:center;border-top:1px solid var(--line);padding:11px 0;min-height:66px}
 .piece .what{font-size:21px;line-height:1.25;letter-spacing:-.015em}.piece form{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 12px;padding-bottom:10px}.piece form input{flex:1 1 220px;width:auto;font-size:17px}
 .short .piece{grid-template-columns:minmax(0,1fr) auto}
 @media(max-width:700px){.piece{grid-template-columns:minmax(0,1fr) auto auto}.piece .what{grid-column:1/-1}.short .piece .what{grid-column:auto}.piece form input{flex-basis:130px}}
