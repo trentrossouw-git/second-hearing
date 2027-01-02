@@ -1,3 +1,3 @@
 # Copy to .dev.vars. Only used on this computer.
-# Type this into Add > Shared lists to try editing. 16 characters or more.
+# Type this into Add > Shared lists to try editing.
 EDIT_KEY=local-edit-key-only

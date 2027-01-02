@@ -5,9 +5,6 @@ import type { Env } from '../types';
 
 export type App = { Bindings: Env };
 
-/** Shorter than this could be guessed, so it counts as not set. */
-export const MIN_KEY_LENGTH = 16;
-
 /** The app is on GitHub Pages and this isn't, so browsers ask first. */
 export const allowApp: MiddlewareHandler<App> = cors({
   origin: (origin, c) => ((c.env as Env).APP_ORIGINS.split(/\s+/).includes(origin) ? origin : null),
@@ -29,7 +26,8 @@ export async function sameKey(given: string, real: string): Promise<boolean> {
  */
 export const requireEditor: MiddlewareHandler<App> = async (c, next) => {
   const real = c.env.EDIT_KEY ?? '';
-  if (real.length < MIN_KEY_LENGTH) throw new ApiError(503, 'EDITING_OFF', "Editing hasn't been set up yet.");
+  // An empty one would let everyone in.
+  if (!real) throw new ApiError(503, 'EDITING_OFF', "Editing hasn't been set up yet.");
   const given = /^Bearer (.+)$/.exec(c.req.header('Authorization') ?? '')?.[1] ?? '';
   if (!(await sameKey(given, real))) throw new ApiError(401, 'WRONG_KEY', "That edit key isn't right.");
   await next();

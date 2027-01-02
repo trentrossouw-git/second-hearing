@@ -11,6 +11,7 @@ const ask = (env: Partial<Env>, key?: string) =>
 
 describe('the edit key', () => {
   it('lets in the right key and nothing else', async () => {
+    expect((await ask({ EDIT_KEY: 'short' }, 'short')).status).toBe(200);
     const env = { EDIT_KEY: 'sixteen-letters-or-more' };
     expect((await ask(env, 'sixteen-letters-or-more')).status).toBe(200);
     for (const key of [undefined, 'sixteen', 'sixteen-letters-or-morE', 'sixteen-letters-or-more ']) {
@@ -19,7 +20,7 @@ describe('the edit key', () => {
     }
   });
 
-  it('keeps editing off when it is missing, empty or short enough to guess', async () => {
-    for (const EDIT_KEY of [undefined, '', 'short']) expect((await ask({ EDIT_KEY }, EDIT_KEY)).status).toBe(503);
+  it('keeps editing off when it is missing or empty', async () => {
+    for (const EDIT_KEY of [undefined, '']) expect((await ask({ EDIT_KEY }, EDIT_KEY)).status).toBe(503);
   });
 });

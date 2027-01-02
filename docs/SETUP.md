@@ -28,22 +28,19 @@ npm run migrate:remote
 
 ## 2. Choose an edit key
 
-Whoever has it can change the shared lists. It has to be 16 characters or more. This makes a good one:
+Whoever has it can change the shared lists and use the AI lookups. It can be any length, but a short one can be guessed, and the site is public. Each browser remembers it once it's been entered, until someone presses Lock in Add.
 
-```bash
-openssl rand -base64 24
-```
-
-Put `EDIT_KEY=<the key>` in a file **outside this folder**, because the repository is public. Keep the key in a password manager too: Cloudflare won't show it again.
+Never put the key in this folder, because the repository is public. Write it down somewhere: Cloudflare won't show it again.
 
 ## 3. Deploy the API
 
 ```bash
 npm run check
-npx cf deploy --secrets-file <that file>
+npm run deploy
+npx cf workers secrets update EDIT_KEY --worker second-hearing-api --type secret_text --text 'the key'
 ```
 
-Delete the file afterwards. An account that has never had a Worker needs a workers.dev subdomain first, which is chosen once under **Workers & Pages** in the dashboard.
+Until `EDIT_KEY` is set, the lists can be read but not changed. An account that has never had a Worker needs a workers.dev subdomain first, which is chosen once under **Workers & Pages** in the dashboard.
 
 The address looks like `https://second-hearing-api.<subdomain>.workers.dev`. Put it in `.env.pages`, with no slash at the end, and commit that along with the database id. Then check it:
 
@@ -75,7 +72,7 @@ Merge to `main`. The Pages workflow builds the app and publishes it at https://t
 
 **Changing the edit key.** Repeat steps 2 and 3. Everyone using the old key has to enter the new one.
 
-**The model.** Add > Start from a YouTube link asks YouTube for the video's title and channel, then a small model on Workers AI which piece it is. There's nothing to set up. It needs the edit key, because every lookup uses some of the account's free daily allowance of 10,000 neurons, shared with anything else on the account that uses Workers AI. One lookup should take about 11, so that's several hundred a day. On the free plan, once it's used up, lookups stop until 00:00 UTC and nothing is charged. On a paid plan, going over costs money.
+**The model.** Add > Start from a YouTube link asks YouTube for the video's title and channel, then a small model on Workers AI which piece it is. There's nothing to set up. It needs the edit key, because every lookup uses some of the account's free daily allowance of 10,000 neurons, shared with anything else on the account that uses Workers AI. One lookup takes about 5, so that's well over a thousand a day. On the free plan, once it's used up, lookups stop until 00:00 UTC and nothing is charged. On a paid plan, going over costs money.
 
 Cloudflare retires models now and then, and lookups then stop finding anything. To change it, set `LOOKUP_MODEL` in `cloudflare.config.ts` to another text model and deploy. Some need a paid plan: [the pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/) lists them.
 

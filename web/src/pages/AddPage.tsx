@@ -7,7 +7,7 @@ import { dropOwn, keepPiece, update, useBrowserState } from '../lib/browser';
 import { setEditKey, useIsEditor } from '../lib/editKey';
 import { useStage } from '../lib/player';
 import { rowsToPieces, table } from '../lib/rows';
-import { idOf, parseYt } from '../lib/text';
+import { idOf, parseYt, plain } from '../lib/text';
 import type { LocalPiece, Lookup, Piece } from '../lib/types';
 
 const COLUMNS = ['Week', 'Piece', 'Composer', 'Year', 'Era', 'YouTube'];
@@ -270,6 +270,16 @@ function OnePiece({ book }: PageProps) {
   );
 }
 
+/** The model makes up composers the video doesn't name, so those need a closer look. */
+function warning({ video, guess, problem }: Lookup): string {
+  if (!guess) return problem;
+  const surname = plain(guess.composer).split(' ').pop();
+  if (surname && !plain(`${video.title} ${video.channel}`).split(' ').includes(surname)) {
+    return `The video doesn’t name the composer, so ${guess.composer} may be wrong. Check the rest too before adding.`;
+  }
+  return 'Check these before adding. The year, era and instruments are the likeliest to be wrong.';
+}
+
 /** Paste a link, and the form below is filled in with what the video probably is. */
 function FromLink({ book, onFound }: PageProps & { onFound: (found: Lookup, link: { yt: string; start: number }) => void }) {
   const { busy, error, setError, run } = useAction();
@@ -299,7 +309,7 @@ function FromLink({ book, onFound }: PageProps & { onFound: (found: Lookup, link
       <p role="status">
         {found && (
           <>
-            {found.problem || 'Check these before adding. The year, era and instruments are the likeliest to be wrong.'}{' '}
+            {warning(found)}{' '}
             <span className="soft">
               The video is “{found.video.title}”{found.video.channel && `, from ${found.video.channel}`}.
             </span>

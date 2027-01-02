@@ -9,6 +9,8 @@ import * as entrypoint from './api/src/index.ts' with { type: 'cf-worker' };
  * `npm run dev` runs the app and the API together at http://localhost:5173.
  */
 export default defineConfig(({ mode }) => ({
+  // Trent's Cloudflare account. Commands here go to it, whoever is logged in.
+  accountId: 'd224b56df118cef4fdb18fd1924fc5d3',
   worker: {
     name: 'second-hearing-api',
     compatibilityDate: '2026-09-01',
@@ -27,9 +29,8 @@ export default defineConfig(({ mode }) => ({
     observability: { enabled: true, headSamplingRate: 1 },
 
     env: {
-      // api/scripts/d1.mjs reads the id from here. This one is a placeholder
-      // until the database exists: docs/SETUP.md, step 1.
-      DB: bindings.d1({ name: 'second-hearing', id: '00000000-0000-4000-8000-000000000000' }),
+      // api/scripts/d1.mjs reads the id from here.
+      DB: bindings.d1({ name: 'second-hearing', id: '5542ed64-316d-45f1-80c1-4eef9e8e2c6e' }),
 
       // Pages allowed to call the API from a browser, separated by spaces.
       APP_ORIGINS: bindings.text('https://trentrossouw-git.github.io'),
