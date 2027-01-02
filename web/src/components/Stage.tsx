@@ -2,13 +2,13 @@ import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode 
 import orchestraSvg from '../assets/orchestra.svg?raw';
 import type { Book } from '../lib/book';
 import { startCurtain } from '../lib/curtain';
-import { fromStart, peek, samePart, skipAhead, toggle, usePlayer } from '../lib/player';
+import { fromStart, peek, samePart, skipAhead, toggle, usePlayer, warmUp } from '../lib/player';
 import { currentOrchestra } from '../lib/stageOrchestra';
 import { Room } from './Room';
 
-// Filled in once and then left alone: YouTube swaps the first for its player,
+// Filled in once and then left alone: YouTube swaps the first two for its players,
 // and lib/orchestra.js draws in the second.
-const SCREEN = { __html: '<div id="yt"></div>' };
+const SCREEN = { __html: '<div class="on"><div id="yt0"></div></div><div><div id="yt1"></div></div>' };
 const ORCHESTRA = { __html: orchestraSvg };
 
 let curtainStarted = false;
@@ -28,6 +28,12 @@ export function Stage({ book }: { book: Book | null }) {
     curtainStarted = true;
     startCurtain(el.current);
   }, []);
+  // Once the page has settled. It can't be made while the stage is hidden.
+  useEffect(() => {
+    if (layout === 'wide') return;
+    const timer = setTimeout(warmUp, 1200);
+    return () => clearTimeout(timer);
+  }, [layout]);
   useLayoutEffect(() => currentOrchestra()?.run(curtain === 'house' && layout !== 'wide'), [curtain, layout]);
   useEffect(() => {
     const o = currentOrchestra();

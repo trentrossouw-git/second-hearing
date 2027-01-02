@@ -21,6 +21,8 @@ export interface BrowserState {
   addTo?: string[];
   /** Videos that wouldn't play here, by piece. A new link for the piece clears it. */
   broken?: Record<string, string>;
+  /** How long each video is, in seconds, once it's been played. */
+  lengths?: Record<string, number>;
   /** Today's Piece of the day: each try is a piece's id, or '' for a skip. */
   daily?: { day: string; instead: string[]; tries: string[] };
   /** What was last chosen before each game. */
@@ -76,6 +78,9 @@ export const markBroken = (id: string, yt: string) => {
 };
 export const markPlays = (id: string) => {
   if (state.broken?.[id]) update((s) => ({ broken: without(s.broken ?? {}, id) }));
+};
+export const keepLength = (yt: string, seconds: number) => {
+  if (state.lengths?.[yt] !== seconds) update((s) => ({ lengths: { ...s.lengths, [yt]: seconds } }));
 };
 export const keepPiece = (id: string, piece: LocalPiece) =>
   update((s) => ({ pieces: { ...s.pieces, [id]: { ...piece, at: Date.now() } } }));

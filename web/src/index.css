@@ -33,7 +33,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--red);box-sh
 #light{position:absolute;inset:0;opacity:0;transition:opacity 1.2s;background:radial-gradient(75% 42% at 50% 104%,color-mix(in srgb,var(--light) 62%,#0000),#0000),radial-gradient(90% 46% at 50% -8%,color-mix(in srgb,var(--light) 34%,#0000),#0000)}#light.on{opacity:1;transition:opacity 2s .5s}
 #light:before,#light:after{content:'';position:absolute;inset:0;background:conic-gradient(from 149deg at 16% -14%,#0000,color-mix(in srgb,var(--light) 48%,#0000) 13deg,#0000 27deg);-webkit-mask:linear-gradient(#000,#0006);mask:linear-gradient(#000,#0006)}#light:after{transform:scaleX(-1)}
 .open .screen{opacity:1;transition:opacity .6s}
-.screen>*{width:100%;height:auto;aspect-ratio:16/9;max-height:calc(100svh - 270px);border:0;border-radius:12px;background:#000}
+.screen>*{grid-area:1/1;width:100%;height:auto;aspect-ratio:16/9;max-height:calc(100svh - 270px);border-radius:12px;overflow:hidden;background:#000}.screen>:not(.on){opacity:0;pointer-events:none}.screen iframe{display:block;width:100%;height:100%;border:0}
 .drape{position:absolute;inset-block:0;width:50.3%;transition:transform 1.8s cubic-bezier(.66,0,.2,1)}
 .drape.l{left:0;transform-origin:0 50%;background:url(./assets/img/red-l.webp) right top/cover}.drape.r{right:0;transform-origin:100% 50%;background:url(./assets/img/red-r.webp) left top/cover}
 .drape canvas{display:block;width:100%;height:100%}.drape.live{background:none}

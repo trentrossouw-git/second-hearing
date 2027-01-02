@@ -4,7 +4,7 @@ import { NoMusic } from '../components/NoMusic';
 import type { PageProps } from '../hooks/useLibrary';
 import { update, useBrowserState } from '../lib/browser';
 import { CLIPS, longDay, markGuess, pieceOfDay, shareText, spotOfDay, today, type Mark } from '../lib/daily';
-import { play, playClip, samePart, usePlayer, useStage, useSwap } from '../lib/player';
+import { play, playClip, samePart, usePlayer, usePreload, useStage, useSwap } from '../lib/player';
 import { plain } from '../lib/text';
 import type { Piece } from '../lib/types';
 
@@ -58,6 +58,9 @@ function Day({ day, piece, instead, tries, book }: PageProps & { day: string; pi
     if (played.current) samePart();
     else if (first.current) void play(piece);
   }, [done]);
+
+  // Ready and waiting before they press Play.
+  usePreload(done ? null : piece, through);
 
   const listen = (length: number) => {
     played.current = true;

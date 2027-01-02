@@ -6,7 +6,7 @@ import type { PageProps } from '../hooks/useLibrary';
 import { useScrollTop } from '../hooks/useScrollTop';
 import { pool, ready } from '../lib/book';
 import { browserState } from '../lib/browser';
-import { pause, play, resume, stop, useStage, useSwap } from '../lib/player';
+import { pause, play, resume, stop, usePreload, useStage, useSwap } from '../lib/player';
 import type { Piece } from '../lib/types';
 
 /** One for each player, spread out so eight people can share a keyboard. */
@@ -58,6 +58,7 @@ function Play({ deck: start, players, book, onAgain }: Game & PageProps & { onAg
     else stop();
   }, [p]);
   useScrollTop(i, open);
+  usePreload(deck[i + 1]);
   useSwap(
     p && !open && i + 1 < deck.length
       ? () => {

@@ -8,7 +8,7 @@ import { useScrollTop } from '../hooks/useScrollTop';
 import { ASKS, answerTo, nextAsk } from '../lib/bingo';
 import { pool, ready } from '../lib/book';
 import { browserState } from '../lib/browser';
-import { play, useStage, useSwap } from '../lib/player';
+import { play, usePreload, useStage, useSwap } from '../lib/player';
 import type { Piece } from '../lib/types';
 
 /** The title is already the heading, so it isn't said twice. */
@@ -83,6 +83,7 @@ function Calls({ start, book }: PageProps & { start: Piece[] }) {
   const [open, setOpen] = useState(false);
   useStage('', open ? 'open' : 'shut');
   useEffect(() => void play(p, 'random'), [p, n]);
+  usePreload(deck[0]);
   useScrollTop(n, open);
   useSwap(!open && start.length > 1 ? () => setCall(call(n, deck, [ask, ...bag])) : null);
   const next = () => {

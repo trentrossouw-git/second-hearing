@@ -10,7 +10,7 @@ import { browserState, markHeard } from '../lib/browser';
 import { lightFor } from '../lib/light';
 import { mostOdd, oddOnes, type Puzzle } from '../lib/odd';
 import { orchestra } from '../lib/orchestra';
-import { pause, play, skipAhead, useStage, useSwap } from '../lib/player';
+import { pause, play, skipAhead, usePreload, useStage, useSwap } from '../lib/player';
 import { listenHref } from '../lib/router';
 import { getOrchestra } from '../lib/stageOrchestra';
 import { shuffle } from '../lib/text';
@@ -71,6 +71,7 @@ function Play({ puzzle, onAgain }: { puzzle: Puzzle; onAgain: () => void }) {
   const [marked, setMarked] = useState<number[]>([]);
   const [done, setDone] = useState(false);
   const started = useRef(false);
+  const [heard, setHeard] = useState<number[]>([]);
   const p = pieces[at]!;
   const isOdd = (q: { id: string }) => odd.includes(q.id);
   const found = marked.filter((i) => isOdd(pieces[i]!)).length;
@@ -79,6 +80,7 @@ function Play({ puzzle, onAgain }: { puzzle: Puzzle; onAgain: () => void }) {
   const hear = (place: number, piece = pieces[place]!) => {
     const o = getOrchestra();
     setAt(place);
+    setHeard((h) => (h.includes(place) ? h : [...h, place]));
     hush();
     o.bpm = tempoOf(piece);
     if (done) o.mood(lightFor(piece.era));
@@ -110,6 +112,8 @@ function Play({ puzzle, onAgain }: { puzzle: Puzzle; onAgain: () => void }) {
     if (group === 'odd') setOdd(odd.map((id) => (id === p.id ? other.id : id)));
     hear(at, other);
   };
+  // Most people go along the row.
+  usePreload(pieces.find((_, i) => i > at && !heard.includes(i)) ?? pieces.find((_, i) => !heard.includes(i)));
   useSwap(!done && spare[group].length ? swap : null);
 
   const mark = () => {

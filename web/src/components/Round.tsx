@@ -4,7 +4,7 @@ import type { Book } from '../lib/book';
 import { update } from '../lib/browser';
 import { firstLetters, fourComposers, most, points, type Part } from '../lib/hints';
 import { okComposer, okEra, okPiece } from '../lib/marking';
-import { play, stop, useStage, useSwap } from '../lib/player';
+import { play, stop, usePreload, useStage, useSwap } from '../lib/player';
 import { listenHref } from '../lib/router';
 import { capital } from '../lib/text';
 import { ERAS, type Piece } from '../lib/types';
@@ -48,6 +48,7 @@ export function Round({ mode, deck: start, spare: spares, book }: RoundProps) {
     if (over) stop();
     else void play(p, 'random');
   }, [p, over]);
+  usePreload(over ? null : deck[i + 1]);
   useScrollTop(i, guess, over);
   const swap = () => {
     const [other, ...rest] = spare;

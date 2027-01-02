@@ -9,7 +9,7 @@ import { applaud, hush } from '../lib/applause';
 import { browserState, markHeard } from '../lib/browser';
 import { lightFor } from '../lib/light';
 import { orchestra, type Player } from '../lib/orchestra';
-import { play, skipAhead, stop, useStage, useSwap } from '../lib/player';
+import { play, skipAhead, stop, usePreload, useStage, useSwap } from '../lib/player';
 import { listenHref } from '../lib/router';
 import { getOrchestra } from '../lib/stageOrchestra';
 import { shuffle, yearOf } from '../lib/text';
@@ -108,6 +108,7 @@ function Play({ players, deck: dealt, spare: spares, band, first, onAgain }: Gam
     getOrchestra().bpm = tempoOf(other);
     void play(other, 'random');
   };
+  usePreload(deck[turn + 1]);
   useSwap(p && step === 'placing' && !replay && spare.length ? swap : null);
   useEffect(() => {
     if (!p) {
