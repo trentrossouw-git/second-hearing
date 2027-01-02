@@ -26,6 +26,8 @@ export function PiecesPage({ book }: PageProps) {
   useStage('wide', 'ajar');
   const [editing, setEditing] = useState<string | null>(null);
   const saveFailed = useSaveFailed();
+  const { broken } = useBrowserState();
+  const wontPlay = book.all.filter((p) => p.yt && broken?.[p.id] === p.yt);
   const editor = useIsEditor();
   const top = useRef(0);
 
@@ -54,6 +56,23 @@ export function PiecesPage({ book }: PageProps) {
         </div>
       </div>
       {saveFailed && <p className="err gap">This browser isn’t saving changes.</p>}
+      {wontPlay.length > 0 && (
+        <p className="gap">
+          <span className="err">Won’t play here:</span>{' '}
+          {wontPlay.map((p, i) => (
+            <span key={p.id}>
+              {i > 0 && ', '}
+              {editor || p.own ? (
+                <button className="text named" onClick={() => edit(p.id)}>
+                  {p.title}
+                </button>
+              ) : (
+                p.title
+              )}
+            </span>
+          ))}
+        </p>
+      )}
       {weeks.map((w) => (
         <Fold
           key={w}

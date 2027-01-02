@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { markBroken, markPlays } from './browser';
 import type { Piece } from './types';
 
 /** '' is the split screen. Wide pages have no stage, and show is Timeline, where the stage is most of it. */
@@ -182,6 +183,7 @@ function onStateChange(e: { data: number }): void {
   if (e.data !== PLAYING) return set({ playing: false });
   clearTimeout(stall);
   const { now, layout, curtain } = state;
+  if (now) markPlays(now.id);
   // A peek at a stuck video during Timeline is over once it plays.
   set({ playing: true, trouble: '', canPeek: false, curtain: layout === 'show' && curtain === 'open' ? 'house' : curtain });
   if (jump && now && yt) {
@@ -194,11 +196,15 @@ function onStateChange(e: { data: number }): void {
   }
 }
 
-const ERRORS: Record<number, string> = { 100: 'Video removed.', 153: 'Open the site from its web address.' };
+/** The site's fault, not the video's. */
+const NO_ADDRESS = 153;
 function onError(e: { data: number }): void {
   if (!state.now) return;
   clearTimeout(stall);
-  set({ trouble: ERRORS[e.data] ?? 'Video blocked here.', canPeek: false });
+  if (e.data === NO_ADDRESS) return set({ trouble: 'Open the site from its web address.', canPeek: false });
+  markBroken(state.now.id, state.now.yt);
+  // Not by name, since in a game that's the answer.
+  set({ trouble: `Video ${e.data === 100 ? 'removed' : 'blocked here'}. See which in Pieces.`, canPeek: false });
 }
 
 setInterval(() => {

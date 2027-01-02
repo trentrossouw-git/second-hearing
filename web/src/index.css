@@ -54,6 +54,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--red);box-sh
 .reel.loop>div{animation:roll var(--time) linear infinite}.reel.loop:hover>div,.reel.loop:focus-within>div{animation-play-state:paused}
 @keyframes roll{to{transform:translateY(calc(-100%/var(--copies)))}}
 
+.named{display:inline;min-height:0;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:4px}
 .hint{color:var(--soft);padding-top:6px;min-height:44px}.hint .text{min-height:30px}
 
 /* answer */

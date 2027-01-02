@@ -19,6 +19,8 @@ export interface BrowserState {
   card: { c: number[]; on: number[]; level?: number } | null;
   /** The shared lists the last piece was added to. */
   addTo?: string[];
+  /** Videos that wouldn't play here, by piece. A new link for the piece clears it. */
+  broken?: Record<string, string>;
   /** What was last chosen before each game. */
   picks?: Record<string, number>;
   /** Weeks and lists opened or closed in Pieces, by name. */
@@ -66,6 +68,12 @@ export const without = <T,>(record: Record<string, T>, ...ids: string[]): Record
 
 export const markHeard = (id: string) => {
   if (!state.heard[id]) update((s) => ({ heard: { ...s.heard, [id]: 1 } }));
+};
+export const markBroken = (id: string, yt: string) => {
+  if (state.broken?.[id] !== yt) update((s) => ({ broken: { ...s.broken, [id]: yt } }));
+};
+export const markPlays = (id: string) => {
+  if (state.broken?.[id]) update((s) => ({ broken: without(s.broken ?? {}, id) }));
 };
 export const keepPiece = (id: string, piece: LocalPiece) =>
   update((s) => ({ pieces: { ...s.pieces, [id]: { ...piece, at: Date.now() } } }));
